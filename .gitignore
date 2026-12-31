@@ -1,0 +1,16 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+.runtime/
+build/
+*.blend1
+
+# Local tools, captures, and private generation continuations are not release sources.
+.impeccable/
+evidence/*
+!evidence/.gdignore
+assets/source/audio/
+.env
+.env.*
+*.log
+*.tmp

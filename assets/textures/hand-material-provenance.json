@@ -1,0 +1,18 @@
+{
+  "source": "Original deterministic texture recipes, no copied photos",
+  "skin": [
+    "Pore microrelief",
+    "Capillary warmth",
+    "Variable roughness",
+    "PIP/DIP flexion folds",
+    "Palmar creases",
+    "Subtle dorsal vascular tint"
+  ],
+  "nail": [
+    "Pink nail bed",
+    "Subtle lunula",
+    "Narrow keratin free edge",
+    "Longitudinal micro-ridges"
+  ],
+  "seed": 80419
+}

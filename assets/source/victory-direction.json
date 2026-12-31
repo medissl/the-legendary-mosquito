@@ -1,0 +1,12 @@
+{
+  "purpose": "Native Godot 4.7.2 comedic victory cinematic, 1280x720 and 960x600",
+  "reference": "User's five-stage Tragic Life brief; existing approved mosquito GLB is the identity reference",
+  "locks": "Do not change approved hand, mosquito or room assets. Add removable costume props to copies only.",
+  "composition": "One tiny subject against the bedroom; cut into warm miniature storybook dioramas, then macro tear and sudden arcade celebration. Keep faces and silhouette clear.",
+  "palette": "Bedroom petrol/amber; flashback peach sky, honey moon, burgundy torii, moss branch, rose petals, ivory veil; victory coral, gold and teal.",
+  "material": "Clean beveled 3D primitives, matte painted miniature props, glossy chitin and tear. Soft key plus warm rim; no fake flat screenshot backdrops.",
+  "timeline_seconds": {"fall": [0,3], "brain_dive": [3,4.5], "samurai": [4.5,6.2], "wedding": [6.2,7.9], "family": [7.9,9.4], "papa": [9.4,11], "tear": [11,12.5], "victory": [12.5,18]},
+  "motion": "Real-time timeline independent of slow world time. Falling body spins into floor contact; camera push/dive, dream-ripple dissolves, petal drift, parent lean, baby bounce, single tear roll, comic banner overshoot and one confetti burst.",
+  "accessibility": "First completed win has no skip; later wins unlock Space/click skip after two seconds. Reduced motion removes rapid spin, ripple and explosive confetti, preserving story.",
+  "audio": {"lament_task": "audiogen_6b365a321d9c91eb1958c6d9fe3c1f47", "fanfare_task": "audiogen_6b365a24bae964b4d9523deb30c68d73", "originals": "assets/source/audio/victory", "local_sfx_recipe": "assets/source/make_victory_sfx.py"}
+}

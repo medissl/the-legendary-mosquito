@@ -1,0 +1,15 @@
+{
+  "packet": "hand_revision_brief.json",
+  "references": [
+    "User supplied dorsal hand and pressed-palm photographs, 2026-12-31"
+  ],
+  "changes": [
+    "Wrist-up cut and graphical fade",
+    "Two-sided anatomical skin atlas",
+    "Nails seated on the final skin mesh",
+    "Pink nail bed, lunula, thin keratin free edge and cuticle",
+    "Shallow folds and sparse dorsal hair",
+    "No flattening morphs; rigid closure stops at individual digit/palm collision; natural gaps allowed"
+  ],
+  "approval": "Candidate awaiting user aesthetic review; technical checks do not imply approval"
+}

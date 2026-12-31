@@ -1,0 +1,50 @@
+[
+  {
+    "file": "wingbeat.wav",
+    "seconds": 2.0,
+    "peak_db": -5.679933127304016,
+    "dc": -4.440892098500626e-18,
+    "loop": true,
+    "seam": 0.0682969739989934
+  },
+  {
+    "file": "clap_1.wav",
+    "seconds": 0.24,
+    "peak_db": -5.679933127304016,
+    "dc": -0.00043627398640573703,
+    "loop": false,
+    "seam": 0.0
+  },
+  {
+    "file": "clap_2.wav",
+    "seconds": 0.24,
+    "peak_db": -5.679933127304016,
+    "dc": -0.000478411146032913,
+    "loop": false,
+    "seam": 0.0
+  },
+  {
+    "file": "clap_3.wav",
+    "seconds": 0.24,
+    "peak_db": -5.679933127304016,
+    "dc": -0.00036940231140550865,
+    "loop": false,
+    "seam": 0.0
+  },
+  {
+    "file": "dodge.wav",
+    "seconds": 0.22,
+    "peak_db": -5.679933127304016,
+    "dc": -1.8185920772536187e-08,
+    "loop": false,
+    "seam": 0.0
+  },
+  {
+    "file": "squish.wav",
+    "seconds": 0.19,
+    "peak_db": -5.679933127304016,
+    "dc": -0.0016445397703455504,
+    "loop": false,
+    "seam": 0.0
+  }
+]

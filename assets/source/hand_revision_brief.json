@@ -1,0 +1,19 @@
+{
+  "task": "Wrist-up anatomical hands, collision-stopped rigid clap pose",
+  "medium": "Editable Blender meshes, GLBs, per-digit convex collision and native Godot PBR shaders",
+  "display": "Foreground hands at 1280x720; inspect open, contact, dorsal and palmar views",
+  "authority": ["C:/Users/media/.codex/DESIGN.md", "game-art-direction/SKILL.md", "game-art-toolkit/SKILL.md", "project DESIGN.md", "latest user feedback"],
+  "references": [
+    {"source": "User attachment codex-clipboard-0943dfaa-9c55-455e-ae84-b5a93561a567.jpg", "role": "Individual dorsal hand anatomy and proportions"},
+    {"source": "User attachment codex-clipboard-1c96a940-2f66-406b-9445-782f2889ff1c.jpg", "role": "Smooth wrist-up hand, natural digit spacing and thumb placement"},
+    {"source": "User attachment codex-clipboard-0de339fa-8283-416d-b437-859bc01a41d2.jpg", "role": "Pressed hands with thumbs facing the player and natural small gaps"},
+    {"url": "https://commons.wikimedia.org/wiki/File:Human-Hands-Front-Back.jpg", "role": "Palm/dorsum proportions, thumb saddle, fingers and wrist silhouette"},
+    {"url": "https://www.my-personaltrainer.it/2022/01/04/unghie-puzzolenti_900x760.jpeg", "role": "Thumbnail direction, nail bed/cuticle and narrow free edge; image study only"},
+    {"source": "Photo image searches: human hands pressed together; ready to clap side view", "role": "Parallel palm planes, aligned fingers and thumb orientation at contact"}
+  ],
+  "identity_locks": ["Approved mosquito remains unchanged", "Current room and swat-menu behavior remain unchanged"],
+  "required_changes": ["No sleeves or cuffs", "Short wrist with smooth graphical fade", "Keep intact fingers and stop hand translation at collision; natural small gaps are allowed", "Thumb-specific nail axis and curvature", "Pink translucent-looking nail bed, subtle lunula, keratin free edge and cuticle", "Natural PIP/DIP and palm folds", "Sparse fine dorsal hair", "Skin color variation, pores and variable roughness"],
+  "failure_modes": ["Do not add separate knuckle balls", "Do not hide poor anatomy with darkness or blur", "No all-white nails, buried nail plates or floating thumbnails", "No dark painted crease stripes", "No waxy uniform specular surface"],
+  "review": ["Actual in-game open and closed frames", "Physics penetration check across the closure trajectory", "Nail-to-skin clearance report", "Menu and gameplay regression checks"],
+  "source_policy": "References are studied, not copied into game textures. All surfaces and textures are authored in the project. This candidate is not user-approved merely because technical checks pass."
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "wingbeat.wav",
+    "source": "Seeded procedural wing tone and filtered air; no voice source",
+    "seconds": 7.92,
+    "peak_db": -11.056839373155615,
+    "rms_db": -17.839454353596523,
+    "seam_ratio": 0.41570995662014254
+  },
+  {
+    "file": "wingbeat_2.wav",
+    "source": "Seeded procedural wing tone and filtered air; no voice source",
+    "seconds": 7.92,
+    "peak_db": -11.056839373155615,
+    "rms_db": -17.757329259720052,
+    "seam_ratio": 0.17538261975434058
+  },
+  {
+    "file": "wingbeat_3.wav",
+    "source": "Seeded procedural wing tone and filtered air; no voice source",
+    "seconds": 7.92,
+    "peak_db": -11.056839373155615,
+    "rms_db": -17.76100770062352,
+    "seam_ratio": 0.17661088772499675
+  }
+]
