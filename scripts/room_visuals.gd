@@ -115,7 +115,7 @@ static func lighting(root: Node3D) -> Environment:
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.3
 	env.ssao_detail = .5
-	env.glow_enabled = true
+	env.glow_enabled = RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	env.glow_intensity = .6
 	env.glow_bloom = .15
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
@@ -177,16 +177,17 @@ static func lighting(root: Node3D) -> Environment:
 		light.light_cull_mask=1
 		light.shadow_enabled=false
 		root.add_child(light)
-	var probe := ReflectionProbe.new()
-	probe.position = Vector3(0,1.6,-.8)
-	probe.size = Vector3(6.5,3.0,6.2)
-	probe.interior = true
-	probe.box_projection = true
-	probe.intensity = .55
-	probe.cull_mask = 1
-	probe.max_distance = 10
-	probe.update_mode=ReflectionProbe.UPDATE_ONCE
-	root.add_child(probe)
+	if RenderingServer.get_current_rendering_method()!="gl_compatibility":
+		var probe := ReflectionProbe.new()
+		probe.position = Vector3(0,1.6,-.8)
+		probe.size = Vector3(6.5,3.0,6.2)
+		probe.interior = true
+		probe.box_projection = true
+		probe.intensity = .55
+		probe.cull_mask = 1
+		probe.max_distance = 10
+		probe.update_mode=ReflectionProbe.UPDATE_ONCE
+		root.add_child(probe)
 	# Both the room camera and the foreground actor camera must see the light instances.
 	for light in root.find_children("*", "Light3D", true, false):
 		(light as Light3D).layers = 7

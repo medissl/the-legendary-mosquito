@@ -31,7 +31,7 @@ var room_environment: Environment
 var condition: RefCounted
 var scene_transition: CanvasLayer
 var desk_page: Node3D
-var quality_level: int=1
+var quality_level: int=0
 var fatigue_player: AudioStreamPlayer
 var deadline_player: AudioStreamPlayer
 var insect_rim: OmniLight3D
@@ -100,6 +100,10 @@ var previous_hand_aim:=Vector2(.5,.93)
 var fatal_pending: bool=false
 var hand_velocity:=Vector2.ZERO
 var previous_cursor:=Vector2(.5,.93)
+var menu_flight_token: String=""
+var menu_flight_from_depth: float=3.2
+var menu_flight_depth: float=3.2
+var quit_after_capture: bool=false
 
 func _ready() -> void:
 	scene_transition=get_node("/root/SceneTransition")
@@ -135,14 +139,14 @@ func _ready() -> void:
 	desk_page=DeskPage.new();desk_page.game=self;add_child(desk_page)
 	nightstand.desk_page=desk_page
 	camera_attributes = CameraAttributesPractical.new()
-	camera_attributes.dof_blur_far_enabled = true
+	camera_attributes.dof_blur_far_enabled = RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	camera_attributes.dof_blur_far_distance = 2.7
 	camera_attributes.dof_blur_far_transition = 1.5
 	camera_attributes.dof_blur_amount = .32
 	camera.attributes = camera_attributes
 	get_viewport().scaling_3d_scale = .85
-	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	set_quality(false)
+	if RenderingServer.get_current_rendering_method()!="gl_compatibility": get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	set_quality_level(0)
 	hands = Node3D.new()
 	hands.name = "MouseControlledHands"
 	camera.add_child(hands)
@@ -213,7 +217,9 @@ func _ready() -> void:
 		if arg == "--capture":
 			screenshot_requested = true
 		if arg.begins_with("--quality="): set_quality_level(clampi(arg.get_slice("=",1).to_int(),0,2))
+		if arg=="--quit-after-capture": quit_after_capture=true
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	print("ROOM_READY renderer=",RenderingServer.get_current_rendering_method()," version=0.3.0")
 
 func make_hand(scene: PackedScene, hand_name: String) -> Node3D:
 	var pivot := Node3D.new()
@@ -242,12 +248,12 @@ func build_actor_layer() -> void:
 	actor_view.name = "ForegroundActors"
 	actor_view.transparent_bg = true
 	actor_view.handle_input_locally = false
-	actor_view.size = Vector2i(get_viewport().get_visible_rect().size)
+	actor_view.size = Vector2i(get_viewport().get_visible_rect().size*([.75,.90,1.0][quality_level] if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.0))
 	actor_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	actor_view.world_3d = get_viewport().world_3d
-	actor_view.msaa_3d = Viewport.MSAA_DISABLED
-	actor_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	actor_view.scaling_3d_scale = 1.0 if cinematic_quality else .82
+	actor_view.msaa_3d = Viewport.MSAA_2X if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Viewport.MSAA_DISABLED
+	if RenderingServer.get_current_rendering_method()!="gl_compatibility": actor_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	actor_view.scaling_3d_scale = 1.0 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else [.55,.82,1.0][quality_level]
 	add_child(actor_view)
 	actor_camera = Camera3D.new()
 	actor_camera.cull_mask = 14
@@ -373,13 +379,15 @@ func set_quality(high: bool) -> void:
 func set_quality_level(value: int) -> void:
 	quality_level=clampi(value,0,2)
 	cinematic_quality=quality_level==2
-	get_viewport().scaling_3d_scale = [.50,.82,1.0][quality_level]
-	if actor_view != null: actor_view.scaling_3d_scale = [.55,.82,1.0][quality_level]
+	get_viewport().scaling_3d_scale = [.65,.85,1.0][quality_level] if RenderingServer.get_current_rendering_method()=="gl_compatibility" else [.50,.82,1.0][quality_level]
+	get_viewport().msaa_3d=Viewport.MSAA_2X if RenderingServer.get_current_rendering_method()=="gl_compatibility" else Viewport.MSAA_DISABLED
+	if actor_view != null:
+		actor_view.scaling_3d_scale = 1.0 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else [.55,.82,1.0][quality_level]
 	get_viewport().positional_shadow_atlas_size = [512,1024,2048][quality_level]
 	if room_environment!=null:
 		var full: bool=RenderingServer.get_current_rendering_method()=="forward_plus" and quality_level>0
 		room_environment.ssao_enabled=full;room_environment.volumetric_fog_enabled=full
-		room_environment.glow_enabled=quality_level>0
+		room_environment.glow_enabled=quality_level>0 and RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if cinematic_quality else RenderingServer.ENV_SSAO_QUALITY_LOW, true, .5, 2, 30, 100)
 	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_LOW, true)
@@ -648,9 +656,9 @@ func _process(delta: float) -> void:
 	finish_material.set_shader_parameter("vignette",.14+pause_blend*.32)
 	finish_material.set_shader_parameter("fatigue",condition.sleepiness()*.5 if active and not reduced_motion else 0.0)
 	camera_attributes.dof_blur_amount=lerpf(camera_attributes.dof_blur_amount,.20 if mode=="paused" or paused_options else (.10 if table_view else 0.0),1-exp(-delta*7))
-	camera_attributes.dof_blur_far_enabled=mode=="paused" or paused_options or table_view
+	camera_attributes.dof_blur_far_enabled=(mode=="paused" or paused_options or table_view) and RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	camera_attributes.dof_blur_far_distance=5.2 if table_view else 2.7
-	actor_view.size = Vector2i(get_viewport().get_visible_rect().size)
+	actor_view.size = Vector2i(get_viewport().get_visible_rect().size*([.75,.90,1.0][quality_level] if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 1.0))
 	actor_camera.global_transform = camera.global_transform
 	actor_camera.fov = camera.fov
 	actor_camera.h_offset = camera.h_offset
@@ -667,14 +675,32 @@ func animate_insect(delta: float) -> void:
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if desk_menu_active() and menu.stage==MenuDirector.Stage.TOUR:
 		samurai.hide()
-		insect.scale = Vector3.ONE*(.12 if mode=="creator" else (.14 if mode=="options" else .40))
-		insect.position = nightstand.target_point(menu.landing_action) if menu.landed else nightstand.hover_world(camera,menu.position,screen_size)
-		insect.rotation = Vector3(0,time*.35,sin(time*7)*.05)
+		var scale_value: float=.12 if mode=="creator" else (.14 if mode=="options" else .40)
+		insect.scale=insect.scale.lerp(Vector3.ONE*scale_value,1-exp(-delta*10))
+		var token: String=menu.page+":"+str(menu.route_index)
+		if token!=menu_flight_token:
+			menu_flight_token=token;menu_flight_from_depth=clampf(-camera.to_local(insect.global_position).z,.45,6)
+		var entry: String=menu.route[menu.route_index]
+		var target_depth: float=-camera.to_local(nightstand.target_point(entry)).z if entry in menu.targets else 3.2
+		var t: float=smoothstep(0,.70,menu.route_clock)
+		menu_flight_depth=lerpf(menu_flight_from_depth,target_depth,t)-sin(t*PI)*.10
+		var before: Vector3=insect.global_position
+		insect.global_position=camera.project_position(menu.position*screen_size,menu_flight_depth)
+		var velocity: Vector3=insect.global_position-before
+		if velocity.length()>.001:
+			insect.rotation.y=lerp_angle(insect.rotation.y,atan2(-velocity.x,-velocity.z),1-exp(-delta*12))
+		insect.rotation.z=lerpf(insect.rotation.z,clampf(velocity.x*-4,-.3,.3) if not menu.landed else 0,1-exp(-delta*10))
 		insect_key.position = insect.position+Vector3(.1,.25,.1)
 		for i in range(wings.size()): wings[i].rotation.z = sin(time*(22 if menu.landed else 85))*.62*(-1 if i==0 else 1)
 		insect.visible = true
 		return
 	if menu.stage == MenuDirector.Stage.SWAT:
+		if menu.selected in MenuDirector.INLINE:
+			insect.visible=true
+			insect.global_position=camera.project_position(menu.position*screen_size,menu_flight_depth)
+			for i in range(wings.size()): wings[i].rotation.z=sin(time*85)*.62*(-1 if i==0 else 1)
+			insect_key.position=insect.position+Vector3(.1,.25,.1)
+			return
 		var fall: float = clampf((menu.clock-.31)/.75,0,1)
 		insect.visible = menu.clock > .31 and fall < 1.0
 		insect.scale = Vector3.ONE*.34
@@ -843,9 +869,10 @@ func update_audio(delta: float) -> void:
 func capture_evidence() -> void:
 	await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://evidence"))
-	image.save_png("res://evidence/title.png")
-	print("CAPTURED title")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://diagnostics"))
+	var result: Error=image.save_png("user://diagnostics/startup.png")
+	print("CAPTURED startup ",ProjectSettings.globalize_path("user://diagnostics/startup.png")," result=",result)
+	if quit_after_capture: get_tree().quit(0 if result==OK else 1)
 
 func _exit_tree() -> void:
 	# Explicitly release active playbacks before the audio thread shuts down.

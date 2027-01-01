@@ -71,7 +71,10 @@ func step(delta: float, aim: Vector2, viewport: Vector2) -> void:
 	event="";clock+=delta
 	if stage==Stage.SWAT:
 		hand_lower=smoothstep(.18,.42,clock)*.35
-		if selected in INLINE and clock>=.40: resume_tour()
+		if selected in INLINE:
+			position=hit_position+Vector2(sin(clock*PI/.4)*.012,-smoothstep(.10,.40,clock)*.055)
+			if clock>=.40:
+				route_index=(route_index+1)%route.size();resume_tour()
 		return
 	if stage!=Stage.TOUR or route.is_empty(): return
 	advance_tour(delta,viewport)

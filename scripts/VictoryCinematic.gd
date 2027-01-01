@@ -142,7 +142,8 @@ func _ready() -> void:
 func make_view(label: String,size: Vector2i) -> SubViewport:
 	var view:=SubViewport.new();view.name=label;view.size=size;view.own_world_3d=true
 	view.handle_input_locally=false;view.gui_disable_input=true;view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	view.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA;add_child(view);return view
+	if RenderingServer.get_current_rendering_method()!="gl_compatibility": view.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+	add_child(view);return view
 
 func make_image(view: SubViewport) -> TextureRect:
 	var image:=TextureRect.new();image.texture=view.get_texture();image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

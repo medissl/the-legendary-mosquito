@@ -16,7 +16,7 @@ func run() -> void:
 	check(env.ambient_light_color==Color("1e3250") and is_equal_approx(env.ambient_light_energy,.55),"Updated moonlight ambient keeps the bedroom readable")
 	check(is_equal_approx(env.ssao_radius,.8) and is_equal_approx(env.ssao_intensity,2.2) and is_equal_approx(env.ssao_detail,.5),"SSAO parameters match the supporting render profile")
 	check(is_equal_approx(env.volumetric_fog_density,.012) and env.volumetric_fog_albedo==Color("1d3557"),"Volumetric atmosphere parameters match the brief")
-	check(env.glow_enabled and is_equal_approx(env.glow_intensity,.6) and is_equal_approx(env.glow_bloom,.15),"Practical emission has soft-light bloom")
+	check(not env.glow_enabled and is_equal_approx(env.glow_intensity,.6) and is_equal_approx(env.glow_bloom,.15),"Startup defaults disable expensive bloom while preserving the optional profile")
 	var shadow_count: int=0
 	for light in game.nightstand.find_children("*","Light3D",true,false):
 		if light.shadow_enabled: shadow_count+=1
