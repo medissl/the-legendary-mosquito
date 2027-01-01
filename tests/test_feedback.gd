@@ -32,12 +32,13 @@ func run() -> void:
 	var material: ShaderMaterial=game.afterimages[0].find_children("*","MeshInstance3D",true,false)[0].material_override
 	await create_timer(.1).timeout
 	var alpha: float=material.get_shader_parameter("opacity")
-	check(alpha>0 and alpha<.34,"Dodge echoes visibly fade before they are freed")
+	check(alpha>0 and alpha<.34,"Dodge echoes visibly fade during their 220ms lifetime")
 	await create_timer(.2).timeout
 	var alive: int=0
 	for ghost in game.afterimages:
-		if is_instance_valid(ghost): alive+=1
-	check(alive==0,"Blue dodge echoes fade and free themselves")
+		if is_instance_valid(ghost) and ghost.visible: alive+=1
+	check(alive==0 and game.combat_fx.echoes.size()==3,"Dash echoes disappear and retain a fixed three-node pool")
+	game.afterimages.clear()
 	game.reduced_motion=true;game.make_afterimage()
 	check(game.afterimages.is_empty(),"Reduced motion suppresses blue echoes")
 	game.hud.sweat_cooldown=0;game.hud.spawn_sweat()

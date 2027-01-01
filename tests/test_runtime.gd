@@ -54,10 +54,9 @@ func capture(filename: String) -> void:
 
 func wait_for_opening() -> void:
 	for i in range(2400):
-		if game.brain.phase == MosquitoBrain.Phase.TELEGRAPH:
+		if game.brain.phase==MosquitoBrain.Phase.PERCHED:
 			await move_to(game.brain.position)
-		if game.brain.phase == MosquitoBrain.Phase.OPENING:
-			return
+			if game.brain.phase_time>1.1 and game.brain.sneaking(): return
 		await frames(1)
 	check(false, "Opening must arrive in the live game")
 
@@ -105,25 +104,25 @@ func run() -> void:
 	await wait_for_opening()
 	await capture("opening")
 	await mouse(true)
-	check(game.brain.phase == MosquitoBrain.Phase.CAUGHT, "A timed left-click contact catches the rendered mosquito")
+	if paused: await game.scene_transition.hit_stop_finished
+	check(game.brain.hp==3, "A timed left-click knocks off the rendered hat")
 	await capture("caught")
 	var contact_pose: float = game.clap_animation
 	await create_timer(.6).timeout
-	check(game.brain.held and game.hand_contact_stop>=0 and absf(game.clap_animation-contact_pose)<.0001,"Holding keeps the hands stopped at their first collision")
+	check(game.brain.hp==3 and game.brain.phase!=MosquitoBrain.Phase.CAUGHT,"The first armor fake-out escapes without dealing another hit")
 	await mouse(false)
 	await create_timer(.43).timeout
-	check(game.brain.phase != MosquitoBrain.Phase.CAUGHT, "The live game lets a released mosquito escape")
-	await wait_for_opening()
-	await mouse(true)
-	check(game.brain.phase == MosquitoBrain.Phase.CAUGHT, "A second timing opportunity is catchable")
-	for i in range(4):
-		await mouse(false)
-		await frames(1)
+	check(game.brain.phase != MosquitoBrain.Phase.CAUGHT, "The mosquito returns to a readable flight cycle")
+	for i in range(3):
+		await wait_for_opening()
+		await move_to(game.brain.position)
 		await mouse(true)
+		if paused: await game.scene_transition.hit_stop_finished
+		await mouse(false)
 	await frames(4)
-	check(game.brain.phase == MosquitoBrain.Phase.DEAD and game.mode == "cinematic", "Five real input claps trigger the dedicated victory film")
+	check(game.brain.phase == MosquitoBrain.Phase.DEAD and game.mode == "cinematic", "Four timed hits trigger the dedicated victory film")
 	game.victory_cinematic.unlock_path="res://evidence/runtime-victory-history.cfg"
-	game.victory_cinematic.elapsed=12.5;game.victory_cinematic.update_timeline()
+	game.victory_cinematic.elapsed=30.0;game.victory_cinematic.update_timeline()
 	await capture("ending")
 	game.victory_cinematic.buttons.get_child(0).pressed.emit()
 	await create_timer(.85).timeout

@@ -8,6 +8,7 @@ var baby: Node3D
 var petals: MultiMeshInstance3D
 var petal_seed: Array[Vector3]=[]
 var current_act: int=-1
+var current_progress: float=0.0
 var ink:=make_material("392934")
 var straw:=make_material("cfaa60")
 var ivory:=make_material("fff0d6")
@@ -16,7 +17,7 @@ var leaf:=make_material("63714c")
 
 static func make_material(hex: String, glow: float=0.0) -> StandardMaterial3D:
 	var m:=StandardMaterial3D.new();m.albedo_color=Color(hex);m.roughness=.65
-	if glow>0: m.emission=Color(hex);m.emission_energy_multiplier=glow
+	if glow>0: m.emission_enabled=true;m.emission=Color(hex);m.emission_energy_multiplier=glow
 	return m
 
 func mesh(parent: Node3D, shape: Mesh, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	var env:=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("df9a83")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("ffd3a2");env.ambient_light_energy=.60
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure=1.12;env.glow_enabled=true;env.glow_intensity=.35;env.glow_hdr_threshold=1.25
 	var world:=WorldEnvironment.new();world.environment=env;add_child(world)
 	var sun:=DirectionalLight3D.new();sun.rotation_degrees=Vector3(-35,-40,0);sun.light_color=Color("ffcf83");sun.light_energy=1.15;add_child(sun)
 	var rim:=OmniLight3D.new();rim.position=Vector3(-2,2,-1);rim.light_color=Color("ffb8b0");rim.light_energy=2;rim.omni_range=8;add_child(rim)
@@ -54,7 +56,7 @@ func _ready() -> void:
 	petals=MultiMeshInstance3D.new();petals.multimesh=mm;petals.material_override=make_material("f8c7cd");add_child(petals)
 	var rng:=RandomNumberGenerator.new();rng.seed=73194
 	for i in range(34): petal_seed.append(Vector3(rng.randf_range(-3.8,3.8),rng.randf_range(0,4),rng.randf_range(-1.2,1.6)))
-	update_story(4.5,false)
+	update_story(0,false)
 
 func actor(parent: Node3D,pos: Vector3,scale_value: float,index: int) -> Node3D:
 	var pivot:=Node3D.new();pivot.position=pos;parent.add_child(pivot)
@@ -128,21 +130,29 @@ func build_family(root: Node3D,index: int) -> void:
 		blossom(root,Vector3(x,1.05,-.20))
 
 func update_story(t: float,reduced: bool) -> void:
-	var act: int=0 if t<6.2 else (1 if t<7.9 else (2 if t<9.4 else 3))
+	var act: int=0 if t<4.4 else (1 if t<8.8 else (2 if t<12.7 else 3))
 	current_act=act
+	var starts: Array[float]=[0,4.4,8.8,12.7]
+	var lengths: Array[float]=[4.4,4.4,3.9,4.3]
+	current_progress=clampf((t-starts[act])/lengths[act],0,1)
 	for i in range(sets.size()): sets[i].visible=i==act
 	var eyes:=Vector3(0,1.55,4.90);var target:=Vector3(0,1.46,0)
 	if act==1: eyes=Vector3(0,1.40,5.0);target=Vector3(0,1.08,-.05)
 	if act==2: eyes=Vector3(0,1.19,2.85);target=Vector3(0,.45,.05)
 	if act==3: eyes=Vector3(.12,.67,1.24);target=Vector3(0,.36,.32)
+	if not reduced:
+		eyes=target+(eyes-target)*lerpf(1.06,.88,smoothstep(0,1,current_progress))
+		eyes.x+=sin(current_progress*PI)*(.15 if act<2 else .045)
 	camera.position=eyes;camera.look_at(target)
+	if act==0 and not reduced:
+		cast[0][0].rotation.z=sin(t*.8)*.025
 	if act==1:
 		for i in range(cast[1].size()): cast[1][i].rotation.z=sin(t*2.5)*.035+(-1 if i==0 else 1)*.10
 	if act>=2:
 		for i in range(cast[act].size()):
 			cast[act][i].rotation.z=(-1 if i==0 else 1)*(.20+sin(t*1.5)*.025)
 			cast[act][i].rotation.x=.14
-	if baby!=null: baby.position.y=.11+(absf(sin((t-9.4)*4.0))*.045 if not reduced else 0)
+	if baby!=null: baby.position.y=.11+(absf(sin((t-12.7)*3.0))*.032 if not reduced else 0)
 	for i in range(petal_seed.size()):
 		var p: Vector3=petal_seed[i]
 		p.y=fposmod(p.y-t*.20,4.0);p.x+=sin(t*.7+i)*.20

@@ -1,5 +1,16 @@
 extends RefCounted
 ## Authored surfaces, real practical lights, rain and a restrained photographic finish.
+static var procedural_maps: Dictionary={}
+static func noise_map(family: String,normal: bool=false) -> NoiseTexture2D:
+	var key: String=family+("_normal" if normal else "_rough")
+	if procedural_maps.has(key): return procedural_maps[key]
+	var noise:=FastNoiseLite.new();noise.seed=73194;noise.frequency=.025 if family=="wood" else .10
+	noise.fractal_octaves=3
+	var texture:=NoiseTexture2D.new();texture.width=256;texture.height=256;texture.seamless=true;texture.noise=noise
+	texture.as_normal_map=normal;texture.bump_strength=.18
+	if not normal:
+		var ramp:=Gradient.new();ramp.set_color(0,Color(.25,.25,.25));ramp.set_color(1,Color(.55,.55,.55));texture.color_ramp=ramp
+	procedural_maps[key]=texture;return texture
 
 static func texture_set(mat: StandardMaterial3D, family: String, tiling: Vector3, color: bool = false) -> void:
 	if color:
@@ -16,7 +27,9 @@ static func surfaces(root: Node3D, hands: bool = false) -> void:
 	if hands:
 		hand_surfaces(root)
 		return
-	for item in root.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array[Node]=root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D: meshes.push_front(root)
+	for item in meshes:
 		var mesh: MeshInstance3D = item as MeshInstance3D
 		for surface in range(mesh.mesh.get_surface_count()):
 			var original: Material = mesh.mesh.surface_get_material(surface)
@@ -33,23 +46,26 @@ static func surfaces(root: Node3D, hands: bool = false) -> void:
 			elif title.contains("natural nail"):
 				mat.roughness = .52
 				mat.metallic_specular = .16
-			elif title.contains("walnut") or title.contains("floorboard"):
+			elif title.contains("walnut") or title.contains("floorboard") or title.contains("oak floor"):
 				texture_set(mat,"walnut",Vector3(1,2,1),true)
 				mat.albedo_color = Color(.74,.65,.55) if title.contains("walnut") else Color(.42,.41,.39)
-				mat.roughness = .86
-			elif title.contains("walls") or title.contains("ceiling"):
+				mat.roughness = 1.0;mat.roughness_texture=noise_map("wood");mat.normal_texture=noise_map("wood",true)
+				mat.normal_scale=.10;mat.uv1_scale=Vector3(.65,10,1)
+			elif title.contains("walls") or title.contains("ceiling") or title.contains("plaster"):
 				texture_set(mat,"plaster",Vector3(5,4,1))
+				mat.albedo_color=Color("1e3a4c");mat.roughness=.88;mat.normal_texture=noise_map("plaster",true);mat.normal_scale=.10
 			elif title.contains("linen") or title.contains("cotton") or title.contains("rug") or title.contains("book blue") or title.contains("upholstery"):
 				texture_set(mat,"linen",Vector3(3,3,1))
-				mat.roughness = .98
+				mat.roughness = .92;mat.normal_texture=noise_map("weave",true);mat.normal_scale=.22
+				mat.rim_enabled=true;mat.rim=.15;mat.rim_tint=.25
 			elif title.contains("paper"):
 				texture_set(mat,"paper",Vector3.ONE)
 			elif title.contains("laptop illuminated"):
-				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 				mat.albedo_color = Color("173b43")
-				mat.emission_enabled = false
+				mat.emission_enabled = true;mat.emission=Color("4cc9f0");mat.emission_energy_multiplier=.45
 			elif title.contains("anodized") or title.contains("brass"):
-				mat.roughness = .34
+				mat.roughness = .28;mat.metallic=.85
 				mat.metallic_specular = .5
 			mesh.set_surface_override_material(surface,mat)
 		if hands: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -89,56 +105,77 @@ static func lighting(root: Node3D) -> Environment:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("7c99ab")
-	env.ambient_light_energy = .48
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.20
+	env.ambient_light_color = Color("1e3250")
+	env.ambient_light_energy = .55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.0
 	env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
-	env.ssao_radius = .30
-	env.ssao_intensity = 1.35
+	env.ssao_radius = .8
+	env.ssao_intensity = 2.2
 	env.ssao_power = 1.3
-	env.ssao_detail = .35
+	env.ssao_detail = .5
 	env.glow_enabled = true
-	env.glow_intensity = .30
+	env.glow_intensity = .6
+	env.glow_bloom = .15
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.glow_strength = .75
-	env.glow_hdr_threshold = 1.4
+	env.glow_hdr_threshold = 1.1
+	env.volumetric_fog_enabled = RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.volumetric_fog_density=.012
+	env.volumetric_fog_albedo=Color("1d3557")
+	env.volumetric_fog_emission_energy=0
+	env.volumetric_fog_length=14
 	env.fog_enabled = true
 	env.fog_light_color = Color("28404c")
-	env.fog_density = .004
+	env.fog_density = .0015
 	env.fog_sky_affect = .7
 	var world := WorldEnvironment.new()
 	world.environment = env
 	root.add_child(world)
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-22,-28,0)
-	moon.light_color = Color("8da9c9")
-	moon.light_energy = .32
-	moon.light_angular_distance = 1.5
-	moon.shadow_enabled = false
-	moon.directional_shadow_max_distance = 16
+	var moon := SpotLight3D.new()
+	moon.name="WindowMoonKey"
+	moon.position=Vector3(-1.05,2.65,-4.4)
+	moon.light_color = Color("8ecae6")
+	moon.light_energy = 5.5
+	moon.spot_angle=55;moon.spot_attenuation=1.2;moon.spot_range=11
+	moon.shadow_enabled = true;moon.shadow_bias=.03;moon.shadow_normal_bias=.8
+	moon.light_size=.16
+	moon.light_cull_mask=1
 	root.add_child(moon)
+	moon.look_at(Vector3(.5,.35,1.7))
+	moon.add_to_group("BedroomPrimaryLights")
 	var lamp := SpotLight3D.new()
-	lamp.position = Vector3(-.84,1.445,-1.84)
+	lamp.name="TungstenDeskPractical"
+	lamp.position = Vector3(-.84,1.37,-1.84)
 	lamp.rotation_degrees = Vector3(-74,0,0)
-	lamp.light_color = Color("ffbd76")
-	lamp.light_energy = 3.0
+	lamp.light_color = Color("ffb703")
+	lamp.light_energy = 4.2
 	lamp.spot_range = 4
-	lamp.spot_angle = 76
+	lamp.spot_angle = 65
 	lamp.spot_attenuation = .5
 	lamp.light_size = .10
 	lamp.shadow_enabled = true
+	lamp.shadow_bias=.03
+	lamp.light_cull_mask=1
 	lamp.shadow_blur = 2
 	root.add_child(lamp)
+	lamp.add_to_group("BedroomPrimaryLights")
 	for setup in [
-		[Vector3(-.8,1.18,-1.5),Color("ffb569"),.65,3.0],
-		[Vector3(-1.5,1.9,-3.2),Color("8da8c4"),.85,4.2],
-		[Vector3(.2,2.5,2.4),Color("ffe5ce"),1.2,2.8],
-		[Vector3(-1.6,1.4,1.2),Color("a0b5c7"),.24,2.4]]:
+		[Vector3(.10,1.12,-1.75),Color("4cc9f0"),.6,2.0],
+		[Vector3(-1.4,2.15,-2.0),Color("a9c2d5"),2.0,5.0],
+		[Vector3(.2,2.35,2.4),Color("e9d0b1"),2.3,5.3],
+		[Vector3(-1.6,1.5,1.2),Color("8caec7"),1.20,4.0],
+		[Vector3(1.9,1.8,-1.2),Color("c7b497"),1.5,4.5],
+		[Vector3(1.2,2.45,-3.1),Color("a9b5bd"),1.35,3.8],
+		[Vector3(-.70,1.20,-1.65),Color("ffbb7a"),.85,3.8]]:
 		var light := OmniLight3D.new()
 		light.position = setup[0]
 		light.light_color = setup[1]
 		light.light_energy = setup[2]
 		light.omni_range = setup[3]
+		light.light_cull_mask=1
+		light.shadow_enabled=false
 		root.add_child(light)
 	var probe := ReflectionProbe.new()
 	probe.position = Vector3(0,1.6,-.8)
@@ -148,16 +185,20 @@ static func lighting(root: Node3D) -> Environment:
 	probe.intensity = .55
 	probe.cull_mask = 1
 	probe.max_distance = 10
+	probe.update_mode=ReflectionProbe.UPDATE_ONCE
 	root.add_child(probe)
 	# Both the room camera and the foreground actor camera must see the light instances.
 	for light in root.find_children("*", "Light3D", true, false):
 		(light as Light3D).layers = 7
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	for mesh in root.find_children("*","GeometryInstance3D",true,false): mesh.gi_mode=GeometryInstance3D.GI_MODE_STATIC
 	return env
 
 static func rain(root: Node3D) -> void:
 	var rain := GPUParticles3D.new()
 	rain.name = "RainBeyondWindow"
-	rain.amount = 160
+	rain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rain.amount = 128
 	rain.lifetime = 1.3
 	rain.visibility_aabb = AABB(Vector3(-3,-3,-10),Vector3(5,10,8))
 	rain.position = Vector3(-1.5,4.2,-6.2)

@@ -71,7 +71,7 @@ func run() -> void:
 	await hit("back");await settled()
 	await hit("start");await settled()
 	check(game.mode=="playing" and not game.nightstand.view_active,"Start restores the gameplay camera through the universal transition")
-	game.pause_game();await frames(2)
+	game.pause_game();await create_timer(.25).timeout
 	var before: float=game.condition.game_seconds
 	check(not game.hands.visible and not game.insect.visible,"Pause hides foreground actors above its text")
 	await create_timer(.3).timeout

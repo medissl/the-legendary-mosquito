@@ -7,6 +7,12 @@ const FLY: PackedScene=preload("res://assets/models/mosquito.glb")
 const ROOM: PackedScene=preload("res://assets/models/room.glb")
 const Dioramas=preload("res://scripts/victory_dioramas.gd")
 const Visuals=preload("res://scripts/room_visuals.gd")
+const FALL_END: float=8.0
+const MEMORIES_START: float=9.5
+const MEMORIES_END: float=26.5
+const PAPA_CUE: float=22.2
+const TEAR_START: float=26.9
+const CELEBRATION: float=30.0
 @export var unlock_path: String="user://victory_history.cfg"
 var stats: Dictionary={"clock":"9:00 PM","claps":0}
 var reduced_motion: bool=false
@@ -55,12 +61,12 @@ class StoryOverlay:
 	func _draw() -> void:
 		var t: float=film.elapsed
 		var ink:=Color("132832");var cream:=Color("fff1d5")
-		var bar: float=size.y*.095*(1-smoothstep(12.5,12.9,t))
+		var bar: float=size.y*.095*(1-smoothstep(film.CELEBRATION,film.CELEBRATION+.4,t))
 		draw_rect(Rect2(0,0,size.x,bar),Color("091219"));draw_rect(Rect2(0,size.y-bar,size.x,bar),Color("091219"))
 		if film.allow_skip and t>=2 and not film.celebrating:
 			draw_string(mono,Vector2(size.x-246,size.y-27),"Skip [SPACE / CLICK]",HORIZONTAL_ALIGNMENT_LEFT,-1,16,cream)
-		if t>=9.4 and t<10.9:
-			var pop: float=clampf((t-9.4)/.25,0,1)
+		if t>=film.PAPA_CUE and t<film.MEMORIES_END-.25:
+			var pop: float=clampf((t-film.PAPA_CUE)/.35,0,1)
 			var bounce: float=1+2.70158*pow(pop-1,3)+1.70158*pow(pop-1,2)
 			var center:=Vector2(size.x*.68,size.y*.37)
 			draw_set_transform(center,0,Vector2.ONE*bounce)
@@ -69,13 +75,13 @@ class StoryOverlay:
 			draw_string(mono,Vector2(-76,12),"Papa...",HORIZONTAL_ALIGNMENT_LEFT,-1,33,ink)
 			draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if film.tear.visible:
-			var glint: float=pow(maxf(0,sin((t-11.15)*PI*2.4)),16)
+			var glint: float=pow(maxf(0,sin((t-film.TEAR_START)*PI*1.4)),16)
 			var p: Vector2=film.scene_camera.unproject_position(film.tear.position+Vector3(.002,.002,.003))
 			p*=size/Vector2(film.world_view.size)
 			draw_line(p-Vector2(7,0)*glint,p+Vector2(7,0)*glint,Color(cream,glint),1.5,true)
 			draw_line(p-Vector2(0,10)*glint,p+Vector2(0,10)*glint,Color(cream,glint),1.5,true)
 		if not film.celebrating: return
-		var u: float=clampf((t-12.5)/.40,0,1)
+		var u: float=clampf((t-film.CELEBRATION)/.40,0,1)
 		var bounce: float=1+2.70158*pow(u-1,3)+1.70158*pow(u-1,2)
 		var w: float=minf(610,size.x*.65);var y: float=lerpf(-140,size.y*.235,bounce)
 		var ribbon:=PackedVector2Array([Vector2(-w*.5-22,-43),Vector2(-w*.5,-8),Vector2(-w*.5-22,43),Vector2(w*.5+22,43),Vector2(w*.5,8),Vector2(w*.5+22,-43)])
@@ -102,6 +108,7 @@ func _ready() -> void:
 	world_view=make_view("Bedroom",Vector2i(1280,720));dream_view=make_view("Memories",Vector2i(1024,576))
 	var bedroom:=Node3D.new();world_view.add_child(bedroom)
 	var room:=ROOM.instantiate() as Node3D;bedroom.add_child(room);Visuals.surfaces(room);Visuals.lighting(bedroom)
+	var room_details:=preload("res://scripts/environment_detail.gd").new();room_details.clock_text=str(stats.clock);bedroom.add_child(room_details)
 	scene_camera=Camera3D.new();scene_camera.near=.003;scene_camera.fov=58;world_view.add_child(scene_camera);scene_camera.global_transform=source_camera;scene_camera.current=true
 	fallen=FLY.instantiate() as Node3D;world_view.add_child(fallen);fallen.scale=Vector3.ONE*.60;fallen.position=hit_position
 	head=fallen.find_child("Head",true,false) as Node3D
@@ -118,7 +125,7 @@ func _ready() -> void:
 	var key:=OmniLight3D.new();key.light_color=Color("ffcf9c");key.light_energy=1.8;key.omni_range=2.5;key.position=landing+Vector3(.45,.65,.6);world_view.add_child(key)
 	var droplet:=SphereMesh.new();droplet.radius=.0018;droplet.height=.006;droplet.radial_segments=20;droplet.rings=12
 	tear=MeshInstance3D.new();tear.mesh=droplet
-	var water:=StandardMaterial3D.new();water.albedo_color=Color("acddec");water.metallic=.35;water.roughness=.08;water.emission=Color("8dcadd");water.emission_energy_multiplier=.16
+	var water:=StandardMaterial3D.new();water.albedo_color=Color("acddec");water.metallic=.35;water.roughness=.08;water.emission_enabled=true;water.emission=Color("8dcadd");water.emission_energy_multiplier=.16
 	tear.material_override=water;world_view.add_child(tear);tear.hide()
 	tear_light=OmniLight3D.new();tear_light.light_color=Color("d7f7ff");tear_light.light_energy=0;tear_light.omni_range=.06;world_view.add_child(tear_light)
 	story=Dioramas.new();dream_view.add_child(story)
@@ -145,6 +152,8 @@ func build_audio() -> void:
 	for entry in [["lament","victory_lament",-13],["fanfare","victory_fanfare",-10],["thud","impact_thud",-6],["scratch","record_scratch",-11],["chime","baby_chime",-16]]:
 		var player:=AudioStreamPlayer.new();player.stream=load("res://assets/audio/"+entry[1]+".wav");player.volume_db=entry[2]
 		player.process_mode=Node.PROCESS_MODE_ALWAYS;add_child(player);tracks[entry[0]]=player
+	tracks.lament.stream=preload("res://assets/audio/victory_user_choir.ogg")
+	tracks.lament.volume_db=-11
 
 func build_confetti() -> void:
 	confetti=GPUParticles2D.new();confetti.amount=130;confetti.lifetime=2.6;confetti.one_shot=true;confetti.explosiveness=.98;confetti.emitting=false
@@ -179,41 +188,52 @@ func _process(_delta: float) -> void:
 	update_timeline()
 
 func update_timeline() -> void:
-	stage_index=0 if elapsed<3 else (1 if elapsed<4.5 else (2 if elapsed<11 else (3 if elapsed<12.5 else 4)))
-	if elapsed>=3 and not touched_down:
+	stage_index=0 if elapsed<FALL_END else (1 if elapsed<MEMORIES_START else (2 if elapsed<MEMORIES_END else (3 if elapsed<CELEBRATION else 4)))
+	if elapsed>=FALL_END and not touched_down:
 		touched_down=true;tracks.thud.play()
-	if elapsed>=9.4 and not chime_played:
+	if elapsed>=PAPA_CUE and not chime_played:
 		chime_played=true;tracks.chime.play()
-	if elapsed>=12.5 and not celebrating: celebrate()
-	var fall: float=clampf(elapsed/3.0,0,1)
+	if elapsed>=CELEBRATION and not celebrating: celebrate()
+	var fall: float=clampf(elapsed/FALL_END,0,1)
 	fallen.position=hit_position.lerp(landing,fall*fall)
+	if not reduced_motion: fallen.position+=Vector3(sin(fall*TAU)*.10,sin(fall*PI)*.035,sin(fall*PI)*.08)
 	fallen.rotation=Vector3(.20*fall,fall*(.18 if reduced_motion else 2.4),fall*1.22)
+	if not reduced_motion: fallen.rotation+=Vector3(.6,3.2,2.2)*sin(fall*PI)
 	var focus: Vector3=head.global_position if head!=null else fallen.position
 	var macro: Vector3=focus+Vector3(.068,.032,.11)
-	if elapsed<3:
-		scene_camera.position=source_camera.origin.lerp(fallen.position+Vector3(.43,.38,.83),smoothstep(0,3,elapsed))
+	if elapsed<FALL_END:
+		var orbit: float=sin(fall*PI)*.35 if not reduced_motion else 0.0
+		scene_camera.position=source_camera.origin.lerp(fallen.position+Vector3(.43+orbit,.38,.83),smoothstep(0,FALL_END,elapsed))
+		scene_camera.fov=lerpf(58,40,smoothstep(0,FALL_END,elapsed))
 		scene_camera.look_at(fallen.position)
-	elif elapsed<4.5:
-		scene_camera.position=(landing+Vector3(.43,.38,.83)).lerp(macro,smoothstep(3,4.25,elapsed));scene_camera.look_at(focus)
-	elif elapsed<12.5:
+	elif elapsed<MEMORIES_START:
+		var dive: float=smoothstep(FALL_END,MEMORIES_START-.25,elapsed)
+		scene_camera.position=(landing+Vector3(.43,.38,.83)).lerp(macro,dive);scene_camera.fov=lerpf(40,50,dive);scene_camera.look_at(focus)
+	elif elapsed<CELEBRATION:
 		scene_camera.position=macro;scene_camera.look_at(focus)
 	else:
-		var pull: float=smoothstep(12.5,13.1,elapsed)
+		var pull: float=smoothstep(CELEBRATION,CELEBRATION+.6,elapsed)
 		scene_camera.position=macro.lerp(landing+Vector3(.55,.48,1.05),pull)
+		scene_camera.fov=lerpf(50,58,pull)
 		scene_camera.look_at(focus.lerp(landing+Vector3(.65,.10,0),pull))
-	var dream_opacity: float=smoothstep(4.04,4.5,elapsed)*(1-smoothstep(10.9,11.23,elapsed))
+	var dream_opacity: float=smoothstep(MEMORIES_START-.65,MEMORIES_START,elapsed)*(1-smoothstep(MEMORIES_END-.2,MEMORIES_END+.4,elapsed))
 	dream_image.visible=dream_opacity>.001
 	dream_effect.set_shader_parameter("dissolve",dream_opacity)
-	dream_effect.set_shader_parameter("ripple",sin(clampf((elapsed-4.04)/.7,0,1)*PI)*.85)
+	dream_effect.set_shader_parameter("ripple",sin(clampf((elapsed-(MEMORIES_START-.65))/.85,0,1)*PI)*.85)
 	dream_effect.set_shader_parameter("dream_time",elapsed)
-	if elapsed>=4.04 and elapsed<11.3: story.update_story(elapsed,reduced_motion)
+	if elapsed>=MEMORIES_START-.65 and elapsed<MEMORIES_END+.4: story.update_story(maxf(0,elapsed-MEMORIES_START),reduced_motion)
+	var memory_flash: float=0.0
+	if not reduced_motion:
+		for cut in [MEMORIES_START+4.4,MEMORIES_START+8.8,PAPA_CUE]: memory_flash=maxf(memory_flash,1-smoothstep(0.0,.25,absf(elapsed-cut)))
+	dream_effect.set_shader_parameter("memory_flash",memory_flash)
 	dream_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS if dream_image.visible else SubViewport.UPDATE_DISABLED
+	world_view.render_target_update_mode=SubViewport.UPDATE_DISABLED if dream_opacity>=.999 else SubViewport.UPDATE_ALWAYS
 	room_effect.set_shader_parameter("blur",0.0 if reduced_motion else (1.0 if not celebrating else .15))
-	room_effect.set_shader_parameter("vignette",.65 if not celebrating else .25)
-	tear.visible=elapsed>=11.15 and elapsed<13.1
+	room_effect.set_shader_parameter("vignette",.48 if not celebrating else .20)
+	tear.visible=elapsed>=TEAR_START and elapsed<CELEBRATION+.6
 	if tear.visible:
 		var eye_pos: Vector3=eye.global_position if eye!=null else focus
-		var u: float=smoothstep(11.15,12.45,elapsed)
+		var u: float=smoothstep(TEAR_START,CELEBRATION-.15,elapsed)
 		var outward: Vector3=(scene_camera.position-eye_pos).normalized()
 		tear.position=eye_pos+outward*.013+Vector3(.001,-.001-u*.008,0)
 		tear.scale=Vector3.ONE*minf(1,u*5)
@@ -225,7 +245,7 @@ func update_timeline() -> void:
 	overlay.queue_redraw()
 
 func celebrate() -> void:
-	celebrating=true;elapsed=maxf(elapsed,12.5);Engine.time_scale=1.0
+	celebrating=true;elapsed=maxf(elapsed,CELEBRATION);Engine.time_scale=1.0
 	tracks.lament.stop();tracks.chime.stop();tracks.scratch.play()
 	var fanfare_delay:=get_tree().create_timer(.18,true,false,true)
 	fanfare_delay.timeout.connect(func(): if is_instance_valid(self) and not exit_requested: tracks.fanfare.play())
@@ -241,7 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key: bool=event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE
 	var click: bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT
 	if key or click:
-		elapsed=12.5;update_timeline();get_viewport().set_input_as_handled()
+		elapsed=CELEBRATION;update_timeline();get_viewport().set_input_as_handled()
 
 func _exit_tree() -> void:
 	Engine.time_scale=1.0

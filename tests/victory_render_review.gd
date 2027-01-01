@@ -13,9 +13,9 @@ func run() -> void:
 	film.stats={"clock":"11:42 PM","claps":39}
 	root.add_child(film);film.set_process(false)
 	await create_timer(.5,true,false,true).timeout
-	await shot("fall",1.8);await shot("dive",3.9);await shot("samurai",5.4)
-	await shot("wedding",7.0);await shot("family",8.8);await shot("papa",10.0);await shot("tear",12.0);await shot("banner",13.1)
-	root.size=Vector2i(960,600);await shot("small-banner",13.1)
+	await shot("fall",4.8);await shot("dive",8.8);await shot("samurai",11.6)
+	await shot("wedding",15.7);await shot("family",20.3);await shot("papa",24.5);await shot("tear",28.8);await shot("banner",30.8)
+	root.size=Vector2i(960,600);await shot("small-banner",30.8)
 	film.queue_free();await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://evidence/review-victory-history.cfg"))
 	quit()

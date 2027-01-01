@@ -6,6 +6,7 @@ func save_frame(name_value: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://evidence/"+name_value+".png")
 func review() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	preload("res://tests/test_support.gd").prepare(self)
 	root.size=Vector2i(1280,720)
 	game = load("res://scenes/main.tscn").instantiate()
@@ -28,7 +29,7 @@ func review() -> void:
 	frame_times.sort()
 	print("BENCHMARK mean_fps=%.1f median_ms=%.2f p95_ms=%.2f draw_calls=%d primitives=%d" % [fps,frame_times[90],frame_times[171],int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 	game.pause_game()
-	await process_frame
+	await create_timer(.35).timeout
 	await save_frame("paused")
 	root.size = Vector2i(960,600)
 	await create_timer(.2).timeout

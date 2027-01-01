@@ -1,9 +1,11 @@
 extends CanvasLayer
 signal transition_completed
+signal hit_stop_finished
 const DURATION: float=.75
 var busy: bool=false
 var elapsed: float=0.0
 var reduced_motion: bool=false
+var impact_freeze: bool=true
 var origin:=Vector2(.5,.5)
 var _action: Callable
 var _swapped: bool=false
@@ -11,6 +13,8 @@ var _whooshed: bool=false
 var _pause_restored: bool=true
 var _previous_pause: bool=false
 var previous_scene: ImageTexture
+var combat_deadline: int=0
+var combat_previous_pause: bool=false
 @onready var overlay: ColorRect=$Overlay
 @onready var word: Label=$ImpactWord
 @onready var slap: AudioStreamPlayer=$Slap
@@ -49,6 +53,8 @@ func _swap_file(path: String) -> void:
 
 func change_action(action: Callable, origin_screen_pos: Vector2=Vector2(-1,-1)) -> bool:
 	if busy or not action.is_valid(): return false
+	if combat_deadline>0:
+		get_tree().paused=combat_previous_pause;combat_deadline=0
 	previous_scene=null
 	if DisplayServer.get_name()!="headless":
 		var frame: Image=get_viewport().get_texture().get_image()
@@ -57,8 +63,8 @@ func change_action(action: Callable, origin_screen_pos: Vector2=Vector2(-1,-1)) 
 	origin=Vector2(.5,.5) if origin_screen_pos.x<0 else (origin_screen_pos/size).clamp(Vector2.ZERO,Vector2.ONE)
 	_action=action;busy=true;elapsed=0;_swapped=false;_whooshed=false
 	_previous_pause=get_tree().paused
-	_pause_restored=reduced_motion
-	if not reduced_motion: get_tree().paused=true
+	_pause_restored=reduced_motion or not impact_freeze
+	if not _pause_restored: get_tree().paused=true
 	overlay.mouse_filter=Control.MOUSE_FILTER_STOP
 	overlay.show();word.visible=not reduced_motion
 	word.text="CLAP!"
@@ -70,7 +76,15 @@ func change_action(action: Callable, origin_screen_pos: Vector2=Vector2(-1,-1)) 
 	update_material()
 	return true
 
+func hit_stop(seconds: float=.10) -> void:
+	if busy: return
+	if combat_deadline==0: combat_previous_pause=get_tree().paused
+	combat_deadline=Time.get_ticks_msec()+int(seconds*1000)
+	get_tree().paused=true
+
 func _process(delta: float) -> void:
+	if combat_deadline>0 and Time.get_ticks_msec()>=combat_deadline:
+		combat_deadline=0;get_tree().paused=combat_previous_pause;hit_stop_finished.emit()
 	if not busy: return
 	elapsed+=delta
 	if not _pause_restored and elapsed>=.12:

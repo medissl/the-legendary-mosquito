@@ -1,0 +1,40 @@
+{
+  "purpose": "Six sequential upgrades: atmosphere, lived-in PBR room, editorial interface, procedural application icon, four-hit samurai boss, bounded combat effects.",
+  "reference": "User's exact lighting/material/UI/boss brief; existing bedroom, approved mosquito and paired hand geometry are identity references.",
+  "locks": "Keep hand skin/nails/rig/contact shapes and base mosquito GLBs unchanged. Preserve Creator GitHub route, direct scene reveal, night clock and complete victory cinematic.",
+  "palette": "Midnight navy #0B1324, plaster slate-teal #1E3A4C, silver-blue moon #6B9AC4, tungsten #FF9E44, ivory #FFF8F0, crimson #E63946. Cyan phase-two echoes, crimson berserk echoes.",
+  "lighting": "Two primary shadow-casting spots per active environment. Low navy ambient, spatial motivated bounce, controlled emission. Exact SSAO/volumetric settings on supporting Forward+ profile; measure local performance and disclose limits.",
+  "materials": "Reusable FastNoiseLite/NoiseTexture2D grain, plaster micro-bump, fabric weave and brushed metal. Batch repeated clutter by material; original native meshes and source recipes.",
+  "ui": "Warm tracked eyebrow plus massive ivory serif MOSQUITO; subtle breathing; centered editorial pause with no filled boxes, restrained amber hover nudge and crimson pointer.",
+  "icon": "Procedural Python supersampled vector-like badge, amber halo, crimson ring, central mosquito silhouette and two five-finger hands. Export 512/256 PNG, small-size proof and multi-size ICO.",
+  "combat": "Four meaningful hits, three removable costume groups, explicit 300ms telegraph and shrinking vulnerable hovers, 120ms active slap window, hit-stop and bounded debris/effects. Counter-based attacks, not blind frame checks.",
+  "performance": "Emitter count <150, echoes <=3, transient effects pooled, no physics simulation on decorative static clutter. Capture wall-clock frame times and compare render profiles; do not equate headless simulation speed with FPS.",
+  "latest_user_overrides": {
+    "ambient": "#1E3250 / 0.55",
+    "game_moon": "#8ECAE6 / 5.5",
+    "game_lamp": "#FFB703 / 4.2",
+    "menu_lamp": "#FFB703 / 4.5",
+    "menu_moon_fill": "#5C7AEA / 1.8",
+    "logo": "Impact MSDF, +8px tracked eyebrow, warm ivory, 8px dark outline and deep shadow",
+    "menu": "complete blurred cutaway bedroom; no camera recoil/FOV reset/combat hit-stop",
+    "insect_scale": 0.4875,
+    "palm_radii": [
+      0.034,
+      0.049
+    ],
+    "stealth_threshold": 0.65,
+    "panic_seconds": 3.5,
+    "perch_seconds": [
+      3,
+      5
+    ],
+    "hover_seconds": [
+      0.45,
+      0.4,
+      0.35
+    ],
+    "parry_chance": 0.5,
+    "stun_seconds": 0.6,
+    "ending": "8s fall + 1.5s dive + 17s memories + 3.5s tear; supplied choir fades over 30s"
+  }
+}

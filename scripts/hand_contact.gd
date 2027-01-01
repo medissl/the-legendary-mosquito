@@ -9,6 +9,8 @@ var last_blocked: bool = false
 var last_clearance: float = 0.0
 var pairs: Array[Dictionary] = []
 var contact_offsets := PackedFloat32Array([0,0,0,0,0,0])
+var cached_digit_relative:=Transform3D.IDENTITY
+var cached_closing: float=-1
 
 func configure_pairs(collision_root: Node3D) -> void:
 	# A finger touching must stop that pair, not the palm and every other finger.
@@ -31,7 +33,12 @@ func configure_pairs(collision_root: Node3D) -> void:
 		pairs.append({"left":bodies[0],"right":bodies[1]})
 
 func resolve_digits(left_pivot: Node3D, right_pivot: Node3D, closing: float) -> PackedFloat32Array:
+	if closing<=.55:
+		contact_offsets.fill(0);cached_closing=-1
+		return contact_offsets
 	var relative: Transform3D = right_pivot.global_transform.affine_inverse()*left_pivot.global_transform
+	if is_equal_approx(closing,cached_closing) and relative.is_equal_approx(cached_digit_relative): return contact_offsets
+	cached_digit_relative=relative;cached_closing=closing
 	var inward := Vector3(0,0,-1)
 	var relative_direction: Vector3 = relative.basis*inward-inward
 	for i in range(pairs.size()):
@@ -112,6 +119,10 @@ func make_body(pivot: Node3D, mesh: MeshInstance3D, mirrored: bool, model_scale:
 	return body
 
 func resolve_spread(hands: Node3D, left_pivot: Node3D, right_pivot: Node3D, requested: float) -> float:
+	if requested>.18:
+		left_pivot.position.x=-requested;right_pivot.position.x=requested
+		last_blocked=false;last_clearance=0
+		return requested
 	# Sweep one intact hand towards the other, then share the stopping distance.
 	# Rotations are already the requested pose; no contact deformation is applied.
 	var right_inverse: Transform3D = right_pivot.global_transform.affine_inverse()

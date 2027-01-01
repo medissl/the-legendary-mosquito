@@ -3,12 +3,16 @@ extends Node3D
 const Brain = preload("res://scripts/mosquito_brain.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Visuals = preload("res://scripts/room_visuals.gd")
+const RoomDetails = preload("res://scripts/environment_detail.gd")
 const Menu = preload("res://scripts/menu_director.gd")
 const HandContact = preload("res://scripts/hand_contact.gd")
 const HandPose = preload("res://scripts/hand_pose.gd")
 const Nightstand = preload("res://scripts/nightstand_menu.gd")
 const DeskPage = preload("res://scripts/desk_page.gd")
 const Condition = preload("res://scripts/player_condition.gd")
+const ClapVolume = preload("res://scripts/clap_volume.gd")
+const SamuraiGear = preload("res://scripts/samurai_gear.gd")
+const CombatEffects = preload("res://scripts/combat_effects.gd")
 const VICTORY: PackedScene = preload("res://scenes/VictoryCinematic.tscn")
 const CREATOR_URL: String="https://github.com/medissl"
 @export var time_scale: float = 10.0
@@ -18,6 +22,7 @@ const RIGHT: PackedScene = preload("res://assets/models/hand_right.glb")
 const FLY: PackedScene = preload("res://assets/models/mosquito.glb")
 const HAND_MODEL_SCALE: float = 1.32
 const MIN_HAND_SPREAD: float = .006
+const PERCH_WORLD: Array[Vector3]=[Vector3(-1.0,1.9,-3.80),Vector3(.10,1.9,-3.69),Vector3(.9,1.9,-3.73),Vector3(-.86,1.48,-1.80),Vector3(1.0,1.7,-3.30),Vector3(-2.05,.95,-.72)]
 
 var brain: MosquitoBrain
 var menu: MenuDirector
@@ -83,7 +88,18 @@ var hand_contact_stop: float = -1.0
 var hand_contact_bob: float = 0.0
 var finish_material: ShaderMaterial
 var pressure: float = 0.0
+var pause_blend: float=0.0
 var depth: float = 2.15
+var clap_volume: Area3D
+var samurai: Node3D
+var combat_fx: Node3D
+var fov_punch: float=0.0
+var miss_kick: float=0.0
+var hand_bank:=Vector2.ZERO
+var previous_hand_aim:=Vector2(.5,.93)
+var fatal_pending: bool=false
+var hand_velocity:=Vector2.ZERO
+var previous_cursor:=Vector2(.5,.93)
 
 func _ready() -> void:
 	scene_transition=get_node("/root/SceneTransition")
@@ -93,6 +109,7 @@ func _ready() -> void:
 	var room: Node3D = ROOM.instantiate() as Node3D
 	add_child(room)
 	Visuals.surfaces(room)
+	var room_details:=RoomDetails.new();room_details.game=self;add_child(room_details)
 	room_environment = Visuals.lighting(self)
 	Visuals.rain(self)
 	camera = Camera3D.new()
@@ -102,6 +119,14 @@ func _ready() -> void:
 	camera.near = .05
 	camera.far = 40
 	add_child(camera)
+	var hand_fill:=OmniLight3D.new()
+	hand_fill.name="PlayerWindowBounce";hand_fill.position=Vector3(-.6,.7,-.25)
+	hand_fill.light_color=Color("d5dce2");hand_fill.light_energy=3.0;hand_fill.omni_range=3
+	hand_fill.light_cull_mask=6;hand_fill.layers=6;hand_fill.shadow_enabled=false
+	camera.add_child(hand_fill)
+	var hand_rim:=OmniLight3D.new();hand_rim.name="HandsMoonRim"
+	hand_rim.position=Vector3(.35,.15,-1.35);hand_rim.light_color=Color("9fc9e7")
+	hand_rim.light_energy=.5;hand_rim.omni_range=1.5;hand_rim.light_cull_mask=4;hand_rim.layers=6;camera.add_child(hand_rim)
 	camera.look_at(Vector3(0, 1.42, -1.8))
 	camera.current = true
 	camera.cull_mask = 1
@@ -135,6 +160,7 @@ func _ready() -> void:
 	add_child(insect)
 	for mesh in insect.find_children("*", "GeometryInstance3D", true, false):
 		(mesh as GeometryInstance3D).layers = 2
+		(mesh as GeometryInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	insect_key = OmniLight3D.new()
 	insect_key.light_color = Color("e3d9c2")
 	insect_key.light_energy = .75
@@ -151,10 +177,21 @@ func _ready() -> void:
 			wings.append(n as Node3D)
 	for n in insect.find_children("Leg*", "Node3D", true, false):
 		if str(n.name).ends_with("0"): forelegs.append(n as Node3D)
+	samurai=SamuraiGear.new();insect.add_child(samurai);samurai.hide()
+	var floor_body:=StaticBody3D.new();floor_body.name="GearLandingFloor"
+	var floor_shape:=CollisionShape3D.new();var floor_box:=BoxShape3D.new()
+	floor_box.size=Vector3(8,.05,8);floor_shape.shape=floor_box;floor_body.position=Vector3(0,-.025,0)
+	floor_body.add_child(floor_shape);add_child(floor_body)
+	clap_volume=ClapVolume.new();clap_volume.camera=camera;add_child(clap_volume)
+	brain.contact_test=clap_volume.contains
+	combat_fx=CombatEffects.new();combat_fx.camera=camera;combat_fx.insect=insect;add_child(combat_fx)
 	build_audio()
 	var finish_layer := CanvasLayer.new()
-	finish_layer.layer = 1
+	finish_layer.layer = 3
 	add_child(finish_layer)
+	var post_copy:=BackBufferCopy.new()
+	post_copy.copy_mode=BackBufferCopy.COPY_MODE_VIEWPORT
+	finish_layer.add_child(post_copy)
 	var finish := ColorRect.new()
 	finish.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	finish.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -169,11 +206,13 @@ func _ready() -> void:
 	hud.game = self
 	layer.add_child(hud)
 	scene_transition.transition_completed.connect(_on_transition_finished)
+	scene_transition.hit_stop_finished.connect(_on_combat_resumed)
 	get_window().focus_exited.connect(on_focus_lost)
 	# Automated evidence capture is opt-in and never changes the ordinary game rules.
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--capture":
 			screenshot_requested = true
+		if arg.begins_with("--quality="): set_quality_level(clampi(arg.get_slice("=",1).to_int(),0,2))
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func make_hand(scene: PackedScene, hand_name: String) -> Node3D:
@@ -222,11 +261,12 @@ func build_actor_layer() -> void:
 	environment.ssao_enabled = false
 	environment.glow_enabled = false
 	environment.fog_enabled = false
+	environment.volumetric_fog_enabled = false
 	actor_camera.environment = environment
 	actor_view.add_child(actor_camera)
 	actor_camera.current = true
 	var foreground := CanvasLayer.new()
-	foreground.layer = 3
+	foreground.layer = 2
 	add_child(foreground)
 	var surface := TextureRect.new()
 	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -263,12 +303,14 @@ func build_audio() -> void:
 	buzz_alt.stream = buzz_streams[1]
 	add_child(buzz_alt)
 	clap_player = AudioStreamPlayer.new()
+	clap_player.process_mode=Node.PROCESS_MODE_ALWAYS
 	clap_player.max_polyphony = 5
 	clap_player.volume_db = -6
 	add_child(clap_player)
 	for i in range(1, 5):
 		clap_sounds.append(load("res://assets/audio/clap_%d.wav" % i) as AudioStream)
 	squish_player = AudioStreamPlayer.new()
+	squish_player.process_mode=Node.PROCESS_MODE_ALWAYS
 	squish_player.stream = load("res://assets/audio/squish.wav")
 	squish_player.volume_db = -7
 	add_child(squish_player)
@@ -281,6 +323,8 @@ func start_game() -> void:
 func _start_round() -> void:
 	clear_victory()
 	brain = Brain.new()
+	brain.contact_test=clap_volume.contains
+	samurai.reset();samurai.show();fatal_pending=false
 	condition=Condition.new();clap_heat=0
 	menu.configure_page("");menu.stage=MenuDirector.Stage.IDLE
 	mode = "playing"
@@ -321,7 +365,7 @@ func on_focus_lost() -> void:
 func toggle_sound() -> void:
 	muted = not muted
 	AudioServer.set_bus_mute(0, muted)
-	hud.mute_button.text = "SOUND OFF" if muted else "SOUND ON"
+	hud.mute_button.text = "SOUND: OFF" if muted else "SOUND: ON"
 
 func set_quality(high: bool) -> void:
 	set_quality_level(2 if high else 1)
@@ -329,9 +373,13 @@ func set_quality(high: bool) -> void:
 func set_quality_level(value: int) -> void:
 	quality_level=clampi(value,0,2)
 	cinematic_quality=quality_level==2
-	get_viewport().scaling_3d_scale = [.65,.82,1.0][quality_level]
-	if actor_view != null: actor_view.scaling_3d_scale = [.65,.82,1.0][quality_level]
+	get_viewport().scaling_3d_scale = [.50,.82,1.0][quality_level]
+	if actor_view != null: actor_view.scaling_3d_scale = [.55,.82,1.0][quality_level]
 	get_viewport().positional_shadow_atlas_size = [512,1024,2048][quality_level]
+	if room_environment!=null:
+		var full: bool=RenderingServer.get_current_rendering_method()=="forward_plus" and quality_level>0
+		room_environment.ssao_enabled=full;room_environment.volumetric_fog_enabled=full
+		room_environment.glow_enabled=quality_level>0
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if cinematic_quality else RenderingServer.ENV_SSAO_QUALITY_LOW, true, .5, 2, 30, 100)
 	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_LOW, true)
@@ -344,6 +392,7 @@ func _enter_title() -> void:
 	mode = "menu"
 	options_return="menu"
 	brain = Brain.new()
+	brain.contact_test=clap_volume.contains;samurai.hide()
 	menu.reset()
 	clap_age = 10
 	buzz.stream_paused = false
@@ -364,6 +413,7 @@ func desk_menu_active() -> bool:
 
 func request_scene(action: String, origin_uv: Vector2=Vector2(-1,-1)) -> void:
 	scene_transition.reduced_motion=reduced_motion
+	scene_transition.impact_freeze=not desk_menu_active()
 	var point: Vector2=origin_uv*get_viewport().get_visible_rect().size if origin_uv.x>=0 else Vector2(-1,-1)
 	scene_transition.change_action(apply_menu_action.bind(action),point)
 
@@ -441,6 +491,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Commit the clap at this click's cursor position; idle follow lag must not
 			# leave the visible palm and the contact test trailing behind a quick click.
 			hand_aim=aim
+			if mode=="playing": pause_blend=0
 			if mode == "playing": clap()
 			elif not brain.held:
 				closing_from = clap_animation
@@ -451,28 +502,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			brain.release()
 
 func clap() -> void:
-	if brain.held or not condition.try_clap(): return
+	if brain.held or brain.stun_remaining>0 or not condition.try_clap(): return
 	if brain.press(hand_aim, mouse_speed) == "swing":
 		clap_heat=condition.heat
 		closing_from = clap_animation
 		clap_age = 0
+		combat_fx.reduced_motion=reduced_motion
+		combat_fx.clap(camera.project_position(hand_aim*get_viewport().get_visible_rect().size,1.12))
+		if brain.event=="dodge": combat_fx.parry(insect.global_position)
+		elif brain.event=="parry": contact_feedback("parry")
 
 func contact_feedback(result: String) -> void:
-	if result=="miss": condition.miss()
-	if result == "miss" or result == "caught" or result == "crush" or result == "dead":
+	if result=="miss":
+		condition.miss();miss_kick=.015 if not reduced_motion else 0
+	if result in ["miss","armor","dead"]:
 		hud.spawn_sweat()
 		play_clap()
 		pressure = .65 if not reduced_motion else 0
-	if result == "caught" or result == "crush" or result == "dead":
-		recoil = .012 if result != "dead" else .030
-		if result == "dead":
-			squish_player.play()
-			begin_victory()
+	if result in ["armor","dead"]:
+		recoil=.018 if not reduced_motion else 0
+		fov_punch=3.5 if not reduced_motion else 0
+		combat_fx.impact("CLANG!" if result=="armor" else "SMACK!",hand_aim*get_viewport().get_visible_rect().size,brain.broken_piece if result=="armor" else -1)
+		if result=="armor":
+			samurai.detach(brain.broken_piece,self)
+			if brain.broken_piece<=1: combat_fx.parry(insect.global_position)
+		else:
+			squish_player.play();fatal_pending=true
+		scene_transition.hit_stop(.10)
+	elif result=="dodge" and brain.boss_phase()<=2: combat_fx.parry(insect.global_position)
+	elif result=="alert":
+		combat_fx.impact("!",brain.position*get_viewport().get_visible_rect().size)
+	elif result=="parry":
+		condition.miss();play_clap();combat_fx.parry(insect.global_position)
+		combat_fx.impact("PARRY!",brain.position*get_viewport().get_visible_rect().size)
+	elif result=="escape":
+		combat_fx.echo(brain.boss_phase())
+
+func _on_combat_resumed() -> void:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): brain.release()
+	if fatal_pending:
+		fatal_pending=false;begin_victory()
 
 func begin_victory() -> void:
 	if is_instance_valid(victory_cinematic): return
 	mode="cinematic";brain.release()
 	hands.hide();insect.hide();hud.mode=mode
+	get_viewport().disable_3d=true;actor_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	buzz.stream_paused=true;buzz_alt.stream_paused=true
 	victory_cinematic=VICTORY.instantiate()
 	victory_cinematic.stats={"clock":condition.clock_text(),"claps":brain.claps}
@@ -484,8 +559,9 @@ func begin_victory() -> void:
 	add_child(victory_cinematic)
 
 func clear_victory() -> void:
-	for ghost in afterimages:
-		if is_instance_valid(ghost): ghost.queue_free()
+	get_viewport().disable_3d=false
+	if actor_view!=null: actor_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	if is_instance_valid(combat_fx): combat_fx.reset()
 	afterimages.clear();trail_dodge=0;dodge_trail_active=false
 	if is_instance_valid(victory_cinematic):
 		victory_cinematic.queue_free();victory_cinematic=null
@@ -500,11 +576,15 @@ func _process(delta: float) -> void:
 	if mode=="cinematic": return
 	time += delta
 	# Every projection in this frame must use the same camera, including impact motion.
-	if not reduced_motion:
+	if mode=="playing" and not reduced_motion:
 		camera.h_offset=sin(time*41)*recoil
-		camera.v_offset=cos(time*35)*recoil*.4
+		camera.v_offset=cos(time*35)*recoil*.4-miss_kick
 	else:
 		camera.h_offset=0;camera.v_offset=0
+	if mode=="playing":
+		fov_punch=move_toward(fov_punch,0,delta*(3.5/.12));camera.fov=58-fov_punch
+	else: fov_punch=0;recoil=0;miss_kick=0
+	miss_kick=move_toward(miss_kick,0,delta*.10)
 	var size: Vector2=get_viewport().get_visible_rect().size
 	var table_view: bool=desk_menu_active()
 	var focus_page: String=mode if mode in ["options","creator"] else "menu"
@@ -512,29 +592,35 @@ func _process(delta: float) -> void:
 		if menu.selected in ["options","creator"]: focus_page=menu.selected
 		elif menu.selected=="back": focus_page="menu"
 	nightstand.set_view(camera,table_view,focus_page,delta)
+	for light in get_tree().get_nodes_in_group("BedroomPrimaryLights"):
+		if is_ancestor_of(light): light.visible=not table_view
 	var paused_options: bool=mode=="options" and options_return=="paused"
+	pause_blend=move_toward(pause_blend,1.0 if mode=="paused" or paused_options else 0.0,delta*5)
 	desk_page.configure(mode if mode in ["options","creator"] else "",paused_options,camera,nightstand.position)
 	nightstand.update_layout(camera,size)
 	desk_page.update_layout(camera,size)
 	if paused_options: desk_page.hover_action=desk_page.mouse_action(camera,get_viewport().get_mouse_position()/size,size)
 	hands.scale=Vector3.ONE*(.44 if table_view and mode!="menu" else (.70 if table_view else 1.0))
 	update_hand_aim(delta)
+	combat_fx.reduced_motion=reduced_motion
 	if table_view:
 		menu.step(delta,hand_aim,get_viewport().get_visible_rect().size)
 		if menu.event=="miss": play_clap()
 		if menu.event == "hit":
-			recoil = .014 if not reduced_motion else 0
-			pressure = .55 if not reduced_motion else 0
+			recoil=0;pressure=0
 			if menu.selected in MenuDirector.INLINE: play_clap();perform_setting(menu.selected)
 			else: request_scene(menu.selected,menu.hit_position)
 	var active: bool = mode == "playing"
 	if active:
+		for i in range(PERCH_WORLD.size()): brain.perch_targets[i]=camera.unproject_position(PERCH_WORLD[i])/size
 		condition.step(delta,time_scale)
 		clap_heat=condition.heat
 		var measured_speed: float = motion_accumulator / maxf(delta, .001)
 		mouse_speed = lerpf(mouse_speed, measured_speed, 1.0 - exp(-delta * 14.0))
 		motion_accumulator = 0.0
+		hand_velocity=(hand_aim-previous_cursor)*Vector2(size.x/size.y,1)/maxf(delta,.001);previous_cursor=hand_aim
 		brain.step(delta, hand_aim, mouse_speed)
+		clap_volume.update_volume(hand_aim,brain.position,depth,brain.active_remaining>0)
 		if not brain.event.is_empty(): contact_feedback(brain.event)
 		if mode=="cinematic": return
 		if condition.fatigue_event: fatigue_player.play();condition.fatigue_event=false
@@ -542,7 +628,7 @@ func _process(delta: float) -> void:
 	elif table_view:
 		brain.position = menu.position
 		brain.phase = MosquitoBrain.Phase.TAUNT if menu.landed else MosquitoBrain.Phase.ROAM
-	hands.visible=not (mode in ["paused","exhausted"] or paused_options)
+	hands.visible=not (mode=="exhausted" or paused_options or (mode=="paused" and pause_blend>=.98))
 	if hands.visible:
 		animate_insect(delta)
 		animate_hands(delta)
@@ -553,11 +639,17 @@ func _process(delta: float) -> void:
 	update_audio(delta)
 	pressure = maxf(0, pressure-delta*9)
 	finish_material.set_shader_parameter("pressure", pressure)
+	finish_material.set_shader_parameter("grain_time",time if not reduced_motion else 0.0)
+	var ear: float=clampf((1.95-depth)/.45,0,1) if active and not reduced_motion else 0.0
+	finish_material.set_shader_parameter("ear_strength",ear)
+	finish_material.set_shader_parameter("ear_side",brain.position.x)
 	finish_material.set_shader_parameter("contact_point", hand_aim)
-	finish_material.set_shader_parameter("background_blur",.8 if mode=="paused" or paused_options else 0.0)
+	finish_material.set_shader_parameter("background_blur",pause_blend*.8)
+	finish_material.set_shader_parameter("vignette",.14+pause_blend*.32)
 	finish_material.set_shader_parameter("fatigue",condition.sleepiness()*.5 if active and not reduced_motion else 0.0)
-	camera_attributes.dof_blur_amount=lerpf(camera_attributes.dof_blur_amount,.20 if mode=="paused" or paused_options else 0.0,1-exp(-delta*7))
-	camera_attributes.dof_blur_far_enabled=mode=="paused" or paused_options
+	camera_attributes.dof_blur_amount=lerpf(camera_attributes.dof_blur_amount,.20 if mode=="paused" or paused_options else (.10 if table_view else 0.0),1-exp(-delta*7))
+	camera_attributes.dof_blur_far_enabled=mode=="paused" or paused_options or table_view
+	camera_attributes.dof_blur_far_distance=5.2 if table_view else 2.7
 	actor_view.size = Vector2i(get_viewport().get_visible_rect().size)
 	actor_camera.global_transform = camera.global_transform
 	actor_camera.fov = camera.fov
@@ -574,6 +666,7 @@ func _process(delta: float) -> void:
 func animate_insect(delta: float) -> void:
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if desk_menu_active() and menu.stage==MenuDirector.Stage.TOUR:
+		samurai.hide()
 		insect.scale = Vector3.ONE*(.12 if mode=="creator" else (.14 if mode=="options" else .40))
 		insect.position = nightstand.target_point(menu.landing_action) if menu.landed else nightstand.hover_world(camera,menu.position,screen_size)
 		insect.rotation = Vector3(0,time*.35,sin(time*7)*.05)
@@ -592,15 +685,20 @@ func animate_insect(delta: float) -> void:
 	if mode != "playing" and not desk_menu_active():
 		insect.visible = false
 		return
-	insect.scale = Vector3.ONE*.60
-	var desired_depth: float = 2.15 + .45 * sin(time * .8)
+	insect.scale = Vector3.ONE*.4875
+	samurai.show();samurai.update_state(delta,brain.hp,brain.phase in [MosquitoBrain.Phase.TELEGRAPH,MosquitoBrain.Phase.PERCHED])
+	var desired_depth: float = 2.10 + .55 * sin(time * .8)
 	if brain.phase == MosquitoBrain.Phase.TAUNT or brain.phase == MosquitoBrain.Phase.TELEGRAPH or brain.phase == MosquitoBrain.Phase.OPENING:
 		desired_depth = 2.10
+	elif brain.phase==MosquitoBrain.Phase.PERCHED: desired_depth=-camera.to_local(PERCH_WORLD[brain.perch_index]).z
+	elif brain.phase==MosquitoBrain.Phase.PANIC: desired_depth=3.2
+	elif brain.stun_remaining>0: desired_depth=1.35
 	depth = lerpf(depth, desired_depth, 1-exp(-delta*4))
 	fly_previous = fly_world
 	fly_world = camera.project_position(brain.position * screen_size, depth)
 	insect.position = fly_world
 	insect_key.position = fly_world + camera.global_basis * Vector3(.15,.25,.45)
+	insect_key.light_color=Color("f8a08b") if brain.hp==1 else Color("e3d9c2")
 	var velocity: Vector3 = fly_world - fly_previous
 	if velocity.length() > .002:
 		insect.rotation.y = lerp_angle(insect.rotation.y, atan2(-velocity.x, -velocity.z), 1.0 - exp(-delta * 5))
@@ -610,52 +708,40 @@ func animate_insect(delta: float) -> void:
 	if brain.phase == MosquitoBrain.Phase.TAUNT:
 		insect.rotation.y = lerp_angle(insect.rotation.y, PI + sin(time*2.0)*.15, 1-exp(-delta*5))
 	elif brain.phase == MosquitoBrain.Phase.TELEGRAPH:
-		wing_speed = 73.0 if brain.feint else 24.0
+		wing_speed = 24.0
 		insect.rotation.x = -.15 - sin(brain.phase_time * PI / brain.stretch_duration) * .52
 		insect.rotation.y = lerp_angle(insect.rotation.y, PI if brain.feint else PI*.5, 1-exp(-delta*6))
 	elif brain.phase == MosquitoBrain.Phase.OPENING:
 		wing_speed = 12.0
 		insect.rotation.x = -.08
+	elif brain.phase==MosquitoBrain.Phase.PERCHED:
+		wing_speed=8;insect.rotation.x=-PI/2;insect.rotation.z=0
 	elif brain.phase == MosquitoBrain.Phase.DODGE:
 		insect.rotation.z = clampf(velocity.x * -30, -.8, .8)
 		insect.rotation.x = -.32
 	for i in range(wings.size()):
 		wings[i].rotation.z = sin(time * wing_speed) * .62 * (-1.0 if i == 0 else 1.0)
 		wings[i].rotation.x = .12
+		wings[i].scale.y=1.0+sin(time*wing_speed*1.4)*.08
 	for i in range(forelegs.size()):
 		var grooming: float = .26 + sin(time*13)*.17 if brain.phase == MosquitoBrain.Phase.TAUNT else 0.0
 		forelegs[i].rotation.z = lerpf(forelegs[i].rotation.z, grooming*(-1 if i == 0 else 1), 1-exp(-delta*12))
 	insect.visible = brain.phase != MosquitoBrain.Phase.CAUGHT and brain.phase != MosquitoBrain.Phase.DEAD
-	# Short restrained afterimages make a reactive dodge readable.
+	# Reuse three mesh silhouettes, never duplicate actor scripts or physics nodes.
 	trail_timer -= delta
-	if brain.dodges!=trail_dodge:
-		trail_dodge=brain.dodges
-		dodge_trail_active=randf()<.45
-		trail_timer=0
-	if brain.phase == MosquitoBrain.Phase.DODGE and brain.phase_time < .18 and trail_timer <= 0 and dodge_trail_active and not reduced_motion:
+	if brain.boss_phase()>=2 and brain.phase in [MosquitoBrain.Phase.DODGE,MosquitoBrain.Phase.ROAM,MosquitoBrain.Phase.PANIC] and velocity.length()>.01 and trail_timer<=0 and not reduced_motion:
 		trail_timer = .06
 		make_afterimage()
+	if brain.hp==1 and int(time*3)!=int((time-delta)*3) and not reduced_motion:
+		combat_fx.steam.global_position=insect.global_position;combat_fx.steam.restart();combat_fx.steam.emitting=true
 
 func make_afterimage() -> void:
-	for i in range(afterimages.size()-1,-1,-1):
-		if not is_instance_valid(afterimages[i]): afterimages.remove_at(i)
-	if reduced_motion or afterimages.size()>=3: return
-	var ghost: Node3D = insect.duplicate(0) as Node3D
-	ghost.name="DodgeEcho"
-	var material := ShaderMaterial.new()
-	material.shader=preload("res://shaders/dodge_echo.gdshader")
-	material.set_shader_parameter("opacity",.34)
-	for mesh in ghost.find_children("*", "GeometryInstance3D", true, false):
-		(mesh as GeometryInstance3D).material_override = material
-		(mesh as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ghost)
-	afterimages.append(ghost)
-	var tween := ghost.create_tween()
-	tween.tween_method(func(value: float): material.set_shader_parameter("opacity",value),.34,0.0,.22)
-	tween.tween_callback(ghost.queue_free)
+	combat_fx.reduced_motion=reduced_motion
+	var ghost: Node3D=combat_fx.echo(brain.boss_phase())
+	if ghost!=null and ghost not in afterimages: afterimages.append(ghost)
 
 func update_hand_aim(delta: float) -> void:
-	var target_aim: Vector2 = aim if mode == "playing" or desk_menu_active() else Vector2(.76,.87)
+	var target_aim: Vector2 = aim if mode in ["playing","paused"] or desk_menu_active() else Vector2(.76,.87)
 	if menu.stage == MenuDirector.Stage.SWAT: target_aim = menu.hit_position
 	hand_aim = hand_aim.lerp(target_aim, 1.0 - exp(-delta * 35))
 
@@ -665,21 +751,29 @@ func animate_hands(delta: float) -> void:
 	var view_depth: float=.72 if desk_menu_active() and mode!="menu" else 1.12
 	var pulse: float=.025*sin(clampf(clap_age/.16,0,1)*PI)
 	var p: Vector3 = camera.to_local(camera.project_position(hand_aim * s, view_depth+pulse))
+	var cursor_velocity: Vector2=(hand_aim-previous_hand_aim)/maxf(delta,.001)
+	previous_hand_aim=hand_aim
+	var target_bank:=Vector2(clampf(cursor_velocity.y*.018,-.04,.04),clampf(-cursor_velocity.x*.025,-.07,.07)) if not reduced_motion else Vector2.ZERO
+	hand_bank=hand_bank.lerp(target_bank,1-exp(-delta*12))
+	hands.rotation=Vector3(hand_bank.x,0,hand_bank.y+sin(time*1.6)*.002*(1-clap_animation))
 	# Aim with the visible palm center, not the wrist origin 39px below it.
 	# Move along the aim ray during closure so recoil cannot shift the contact point.
 	hands.position = p-hands.basis*(Vector3(0,.030,0)*HAND_MODEL_SCALE)
 	hands.position.y -= menu.hand_lower*.85
+	hands.position.y -= pause_blend*.70
 	var close: float = 0.0
 	if clap_age < .065:
 		close = lerpf(closing_from, 1.0, ease(clap_age/.065, .4))
-	elif brain.held:
+	elif brain.held or (mode=="playing" and brain.attack_active()):
 		close = 1.0
 	else:
 		close = move_toward(clap_animation, 0, delta*6.5)
 	if menu.stage == MenuDirector.Stage.SWAT:
 		close = 1.0-smoothstep(.26,.62,menu.clock)
+	if mode=="playing" and brain.stun_remaining>0: close=0
 	clap_animation = close
 	var spread: float = lerpf(.215, MIN_HAND_SPREAD, close)
+	if mode=="playing": spread+=.12*smoothstep(0,.6,brain.stun_remaining)
 	var bob: float = sin(time * 1.6) * .004*(1.0-close) if not reduced_motion else 0.0
 	left_pivot.position = Vector3(-spread, bob, 0)
 	right_pivot.position = Vector3(spread, -bob, 0)
@@ -734,11 +828,14 @@ func update_audio(delta: float) -> void:
 				buzz_switch_clock = randf_range(3.2,6.5)
 	var silent: bool = brain.phase in [MosquitoBrain.Phase.CAUGHT,MosquitoBrain.Phase.DEAD] or menu.is_busy() or not (mode=="playing" or desk_menu_active())
 	var desired: float = -70 if silent else (-23.0 if desk_menu_active() else -12.0)
+	if mode=="playing" and brain.phase==MosquitoBrain.Phase.PERCHED: desired=-23
 	if brain.phase == MosquitoBrain.Phase.TELEGRAPH:
 		desired -= 4.0 * sin(brain.phase_time*PI/brain.stretch_duration)
 	buzz.volume_db = desired + linear_to_db(maxf(.001,1-buzz_mix))
 	buzz_alt.volume_db = desired + linear_to_db(maxf(.001,buzz_mix))
 	var pitch: float = 1.0 + sin(time*3.1)*.018 + sin(time*7.73)*.009
+	if mode=="playing" and brain.phase==MosquitoBrain.Phase.TELEGRAPH: pitch+=.17*clampf(brain.phase_time/.3,0,1)
+	if mode=="playing" and brain.hp<=2: pitch+=.06
 	if brain.phase == MosquitoBrain.Phase.DODGE: pitch += .06
 	buzz.pitch_scale = lerpf(buzz.pitch_scale,pitch,1-exp(-delta*10))
 	buzz_alt.pitch_scale = buzz.pitch_scale*.992

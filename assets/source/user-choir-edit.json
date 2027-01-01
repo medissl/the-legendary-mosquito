@@ -1,0 +1,8 @@
+{
+  "input": "User-provided Downloads/Boi sing with helium [T-vTvFrS2s8].mp3",
+  "source_duration_seconds": 30.32,
+  "output": "assets/audio/victory_user_choir.ogg",
+  "edit": "Use only the supplied audio. Trim 0-30 seconds, fade in 1.2 seconds, fade out 28.2-30.0, limiter ceiling 0.89, stereo Vorbis quality 5; omit embedded cover art and metadata.",
+  "timeline": {"fall": [0,8], "head_dive": [8,9.5], "memories": [9.5,26.5], "tear": [26.5,30], "celebration": 30},
+  "provenance": "Supplied by the user for this ending. No external music was fetched or reconstructed."
+}

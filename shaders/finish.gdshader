@@ -5,16 +5,26 @@ uniform vec2 contact_point = vec2(0.5);
 uniform float pressure = 0.0;
 uniform float vignette = 0.12;
 uniform float fatigue = 0.0;
+uniform float grain_time=0.0;
+uniform float grain_strength=.03;
+uniform float ear_strength=0.0;
+uniform float ear_side=.5;
 void fragment() {
     vec2 uv = SCREEN_UV;
     vec2 d = uv - contact_point;
     float ring = exp(-pow((length(d) - 0.10) * 42.0, 2.0));
     uv += normalize(d + vec2(0.00001)) * ring * pressure * 0.002;
+    float side=ear_side<.5?1.0-uv.x:uv.x;
+    float ear=pow(side,8.0)*ear_strength*(.65+.35*sin(grain_time*18.0));
+    uv.y+=sin(uv.y*48.0+grain_time*20.0)*ear*.0015;
     vec3 c = textureLod(scene, uv, background_blur * 3.8).rgb;
     vec2 centered = SCREEN_UV * 2.0 - 1.0;
     float edge = smoothstep(0.30, 1.65, dot(centered, centered));
     c=mix(c,textureLod(scene,uv,1.7*fatigue).rgb,edge*fatigue*.35);
     c=mix(c,c*vec3(1.12,.78,.70),edge*fatigue*.18);
     c *= 1.0 - edge * vignette;
+    c+=vec3(.075,.029,.012)*ear;
+    float grain=fract(sin(dot(floor(FRAGCOORD.xy),vec2(12.9898,78.233))+floor(grain_time*24.0)*17.13)*43758.5453)-.5;
+    c+=grain*grain_strength*(.35+.65*clamp(dot(c,vec3(.299,.587,.114)),0.0,1.0));
     COLOR = vec4(c, 1.0);
 }
