@@ -26,13 +26,6 @@ func _ready() -> void:
 	var model := MODEL.instantiate() as Node3D
 	add_child(model)
 	Visuals.surfaces(model)
-	for item in model.find_children("*","MeshInstance3D",true,false):
-		if str(item.name) in ["Night floor","Bedroom wall"]: item.hide()
-		if str(item.name) in ["Bed edge","Pillow"] or str(item.name).begins_with("Blanket fold"): item.position+=Vector3(-1.13,0,1.0)
-	# A complete bedroom surrounds the desk, with its own window and city outside.
-	var bedroom:=preload("res://assets/models/room.glb").instantiate() as Node3D
-	bedroom.name="MenuBedroom";add_child(bedroom);Visuals.surfaces(bedroom)
-	var details:=preload("res://scripts/environment_detail.gd").new();add_child(details)
 	for mesh in model.find_children("*","MeshInstance3D",true,false):
 		for surface in range(mesh.mesh.get_surface_count()):
 			var original: Material = mesh.mesh.surface_get_material(surface)
@@ -51,22 +44,18 @@ func _ready() -> void:
 				var m: Material=mesh.get_surface_override_material(surface_index)
 				if m!=null: materials.append(m)
 		prop_materials[action]=materials
-	var can_pivot:=Node3D.new();props.options.add_child(can_pivot);can_pivot.position=Vector3(.53,.959,-.25)
-	for child in props.options.get_children():
-		if child!=can_pivot: child.reparent(can_pivot)
-	can_pivot.rotation.y=-atan2(.41,.30)
 	for item in model.find_children("*","MeshInstance3D",true,false):
 		var title: String=str(item.name).to_lower()
 		if title.contains("options wrapped label") or title.contains("start engraving"): item.hide()
-	prop_label(props.options,"OPTIONS",Vector3(.53,1.045,-.16),.0011)
-	prop_label(props.start,"START",Vector3(-.60,.945,-.04),.0010)
+	prop_label(props.options,"OPTIONS",Vector3(.53,1.064,-.25),.00085)
+	prop_label(props.start,"START",Vector3(-.60,.976,-.135),.00075)
 	sheet=model.find_child("OptionsSheetProp",true,false) as Node3D
 	sheet.visible=false
 	lamp = SpotLight3D.new()
 	lamp.name="NightstandTungsten"
 	lamp.position = Vector3(.94,1.42,-.45)
-	lamp.light_color = Color("ffb703")
-	lamp.light_energy = 4.5
+	lamp.light_color = Color("ffbf7b")
+	lamp.light_energy = 3.2
 	lamp.spot_range = 4.2;lamp.spot_angle=65
 	lamp.shadow_enabled = true
 	lamp.shadow_bias=.03
@@ -78,13 +67,13 @@ func _ready() -> void:
 	add_child(moon);moon.look_at(global_position+Vector3(0,.8,0))
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(-1.2,2.7,1.2)
-	fill.light_color = Color("5c7aea")
-	fill.light_energy = 1.8
+	fill.light_color = Color("9dc3e0")
+	fill.light_energy = 1.1
 	fill.omni_range = 5
 	add_child(fill)
-	var background_fill:=OmniLight3D.new();background_fill.name="BedroomMoonBounce"
-	background_fill.position=Vector3(-.7,2.2,-2.3);background_fill.light_color=Color("aecbe4")
-	background_fill.light_energy=2;background_fill.omni_range=5;add_child(background_fill)
+	var wall_fill:=OmniLight3D.new();wall_fill.name="SoftBedroomWallFill"
+	wall_fill.position=Vector3(0,1.9,-1.3);wall_fill.light_color=Color("a6bdc9")
+	wall_fill.light_energy=2;wall_fill.omni_range=4;wall_fill.shadow_enabled=false;add_child(wall_fill)
 	var bounce:=OmniLight3D.new();bounce.name="LampShadeBounce"
 	bounce.position=Vector3(.85,1.55,-.3);bounce.light_color=Color("ffd0a1")
 	bounce.light_energy=.65;bounce.omni_range=3;bounce.shadow_enabled=false;add_child(bounce)
@@ -110,7 +99,7 @@ func _ready() -> void:
 func prop_label(parent: Node3D,caption: String,p: Vector3,pixel: float) -> void:
 	var label:=Label3D.new();label.name=caption+"ReadableLabel";label.text=caption;label.font_size=64
 	var face:=SystemFont.new();face.font_names=PackedStringArray(["Bahnschrift","Arial"]);face.font_weight=700;label.font=face
-	label.pixel_size=pixel;label.position=p;label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.layers=2
+	label.pixel_size=pixel;label.position=p;label.rotation=Vector3(-PI/2,atan2(.41,.30) if caption=="OPTIONS" else 0,0);label.layers=2
 	label.modulate=Color("fff2d6");label.outline_modulate=Color("15222b");label.outline_size=6;parent.add_child(label)
 
 func set_view(camera: Camera3D, enabled: bool, page: String="menu", delta: float=.016) -> void:
@@ -123,9 +112,9 @@ func set_view(camera: Camera3D, enabled: bool, page: String="menu", delta: float
 		camera.fov = game_fov
 	view_active=enabled;visible=enabled;focus_page=page
 	if not enabled: return
-	var target: Vector3=position+Vector3(0,.95,-.35)
-	var eye: Vector3=position+Vector3(0,2.50,3.60)
-	var fov: float=46
+	var target: Vector3=position+Vector3(0,.87,0)
+	var eye: Vector3=position+Vector3(0,3.25,2.25)
+	var fov: float=41
 	if page=="options": target=position+Vector3(.16,.908,.04);eye=target+Vector3(0,1.25,.52);fov=38
 	elif page=="creator": target=position+Vector3(-.535,.894,.425);eye=target+Vector3(0,.78,.62);fov=38
 	var desired:=Transform3D(Basis.looking_at(target-eye,Vector3.UP),eye)
@@ -197,7 +186,7 @@ func update_scene(menu: MenuDirector, reduced: bool, pointer: Vector2, viewport:
 		while records.size()>marks.get(action,[]).size() and (not hit or menu.clock>.10):
 			add_mark(action,records[marks.get(action,[]).size()])
 	for m in clock_materials: m.emission_energy_multiplier=1.7*(.94+.06*sin(menu.clock*2))
-	lamp.light_energy = 4.5*(1.0-smoothstep(.16,.42,menu.clock)) if menu.selected=="exit" and menu.is_busy() else 4.5
+	lamp.light_energy = 3.2*(1.0-smoothstep(.16,.42,menu.clock)) if menu.selected=="exit" and menu.is_busy() else 3.2
 
 func add_mark(action: String, record: Dictionary) -> void:
 	var mark := MeshInstance3D.new()

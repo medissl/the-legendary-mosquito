@@ -11,7 +11,7 @@ func run() -> void:
 	var game: Node3D=load("res://scenes/main.tscn").instantiate();root.add_child(game)
 	game.get_window().focus_exited.disconnect(game.on_focus_lost)
 	await create_timer(.5).timeout
-	check(game.nightstand.has_node("MenuBedroom"),"The title desk is surrounded by a complete bedroom")
+	check(not game.nightstand.has_node("MenuBedroom") and absf(game.camera.fov-41)<.1,"The original elevated desk composition is restored")
 	check(game.nightstand.props.start.has_node("STARTReadableLabel") and game.nightstand.props.options.has_node("OPTIONSReadableLabel"),"Both physical menu labels are explicit and readable")
 	var fov: float=game.camera.fov
 	game.recoil=.4;game.fov_punch=3.5;await create_timer(.15).timeout

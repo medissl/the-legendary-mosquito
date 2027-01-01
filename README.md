@@ -6,7 +6,7 @@ Created by [Medianto Susilo / medissl](https://github.com/medissl). I turn silly
 
 For the editable project, open **project.godot** in Godot 4.7.2 and press **F5**, or use **Start-Game.cmd** with the installed engine / `GODOT_PATH`. The default Forward+ renderer provides SSAO, bloom and volumetric moonlight. `Start-Game.cmd --low` selects a lighter Forward+ profile; Options cycles Low/Balanced/High. The full lighting profile is demanding on integrated Intel Iris Xe graphics.
 
-The title is a 3D desk inside a complete, softly blurred nighttime bedroom: the **alarm clock starts**, **bug spray opens Options**, **notebook opens Creator**, and **lamp switch exits**. Clap the mosquito while it is resting on the intended object. Empty props and Enter/Tab cannot select anything. Options and Creator focus the camera on printed clipboard/notebook pages; their rows and Back also require a mosquito swat.
+The title restores the original elevated view of the bedside desk: the **alarm clock starts**, **bug spray opens Options**, **notebook opens Creator**, and **lamp switch exits**. Clap the mosquito while it is resting on the intended object. Empty props and Enter/Tab cannot select anything. Options and Creator focus the camera on printed clipboard/notebook pages; their rows and Back also require a mosquito swat.
 
 Creator contains only the author's introduction, GitHub link and Back. Swat the mosquito resting on `github.com/medissl` to open the profile in your browser.
 

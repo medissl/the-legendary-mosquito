@@ -2,8 +2,8 @@
 
 Download the Windows x64 ZIP, extract it, and run **The Legendary Mosquito.exe** with its PCK beside it. **Play - Low Graphics.cmd** selects the faster profile. No Godot installation is needed.
 
-- Brighter midnight bedroom and complete blurred bedroom behind the menu desk; warm practical lamps, cool window light, PBR wood/plaster/fabric, clutter, exterior lights, rain and dust.
-- Heavy outlined title, clear START/OPTIONS labels, centered box-free pause menu and custom Windows icon. Menu selections never apply combat shake, FOV punch or hit-stop.
+- Brighter midnight gameplay bedroom; warm practical lamps, cool window light, PBR wood/plaster/fabric, clutter, exterior lights, rain and dust.
+- Restored original elevated menu desk and restrained serif title, clearer START/OPTIONS labels, centered box-free pause menu and custom Windows icon. Menu selections never apply combat shake, FOV punch or hit-stop.
 - Four-hit samurai boss: hat, armor/katana, pants and finisher. Smaller mosquito, actual-palm hitbox and 120ms active clap contact.
 - Sneak slowly toward wall/window/prop perches. Fast nearby hands trigger wind-sense dodges. Misses outside the zone cause 3.5 seconds of panic. Sloppy later-phase attacks can parry and stun the hands for 0.6 seconds.
 - Pooled cyan/crimson afterimages, katana flashes, sparks, smoke, wind rings, armor hit-stop and camera impact.

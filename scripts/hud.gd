@@ -27,18 +27,18 @@ class TitleLockup:
 	func _process(delta: float) -> void:
 		age+=delta
 		var breathe: float=0 if reduce else .5-.5*cos(age*PI/4)
-		scale=Vector2.ONE*(1+breathe*.015);position.y=base_y()-breathe*2;queue_redraw()
-	func base_y() -> float: return get_viewport_rect().size.y*.08
+		scale=Vector2.ONE*(1+breathe*.006);position.y=base_y()-breathe;queue_redraw()
+	func base_y() -> float: return get_viewport_rect().size.y*.095
 	func _draw() -> void:
 		var label: String="THE LEGENDARY";var x: float=2
 		for c in label:
-			draw_string(sans,Vector2(x,0),c,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("f4a261"))
-			x+=sans.get_string_size(c,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+8
-		var word: String="MOSQUITO";var px: int=104
-		draw_string(serif,Vector2(2,108),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(.005,.010,.018,.75))
-		draw_string_outline(serif,Vector2(0,104),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,8,Color("0b1621"))
-		draw_string(serif,Vector2(0,104),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color("fff8f0"))
-		draw_line(Vector2(3,123),Vector2(116,123),Color("e63946"),2,true)
+			draw_string(sans,Vector2(x,0),c,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("e4bb83"))
+			x+=sans.get_string_size(c,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+2
+		var word: String="MOSQUITO";var px: int=int(get_viewport_rect().size.y*.086)
+		var baseline: float=get_viewport_rect().size.y*.091
+		draw_string(serif,Vector2(0,baseline+3),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(.005,.010,.018,.75))
+		draw_string(serif,Vector2(-2,baseline),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color("fff8f0"))
+		draw_line(Vector2(0,baseline+17),Vector2(61,baseline+17),Color("b95550"),1.5,true)
 
 class EditorialItem:
 	extends Button
@@ -71,7 +71,7 @@ func _ready() -> void:
 	font=SystemFont.new();font.font_names=PackedStringArray(["Consolas"])
 	display_font=SystemFont.new();display_font.font_names=PackedStringArray(["Georgia"]);display_font.font_weight=700
 	var eyebrow:=SystemFont.new();eyebrow.font_names=PackedStringArray(["Arial Narrow","Bahnschrift SemiCondensed","Arial"]);eyebrow.font_weight=600
-	var logo:=SystemFont.new();logo.font_names=PackedStringArray(["Impact","Bahnschrift Condensed","Arial Black"]);logo.font_weight=800
+	var logo:=SystemFont.new();logo.font_names=PackedStringArray(["Georgia"]);logo.font_weight=700
 	logo.multichannel_signed_distance_field=true;logo.msdf_pixel_range=16;logo.msdf_size=128
 	title_lockup=TitleLockup.new();title_lockup.serif=logo;title_lockup.sans=eyebrow;title_lockup.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(title_lockup)
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",10);add_child(panel)
@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 	for i in range(3): armor_fade[i]=move_toward(armor_fade[i],1.0 if game.brain.hp>3-i else .16,delta*3)
 	panel.position=Vector2(size.x*.5-170,size.y*.39)
 	panel.visible=mode in ["paused","exhausted"]
-	title_lockup.visible=mode=="menu";title_lockup.position.x=size.x*.065;title_lockup.reduce=game.reduced_motion
+	title_lockup.visible=mode=="menu";title_lockup.position.x=size.x*.078;title_lockup.reduce=game.reduced_motion
 	var margin: float=size.x*.06
 	mute_button.position=Vector2(size.x-margin-145,size.y*.055)
 	hint_button.position=mute_button.position-Vector2(48,0)

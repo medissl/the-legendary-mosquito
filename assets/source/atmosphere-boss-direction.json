@@ -15,8 +15,8 @@
     "game_lamp": "#FFB703 / 4.2",
     "menu_lamp": "#FFB703 / 4.5",
     "menu_moon_fill": "#5C7AEA / 1.8",
-    "logo": "Impact MSDF, +8px tracked eyebrow, warm ivory, 8px dark outline and deep shadow",
-    "menu": "complete blurred cutaway bedroom; no camera recoil/FOV reset/combat hit-stop",
+    "logo": "Georgia bold serif, restrained 17px tracked amber eyebrow and tiny crimson accent, original menu hierarchy",
+    "menu": "User requested the old menu composition back: elevated original desk camera (0,3.25,2.25), FOV 41, original diagonal can and bed layout; gentle serif title, subtle light/label polish; no combat shake or hit-stop.",
     "insect_scale": 0.4875,
     "palm_radii": [
       0.034,
